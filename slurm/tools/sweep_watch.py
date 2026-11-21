@@ -157,7 +157,9 @@ def jobs(group_rf, driver_id):
     rows = []
     for line in out.splitlines():
         cols = line.split("|")
-        if len(cols) == 5 and (cols[1].startswith(group_rf + "_") or cols[0] == driver_id):
+        # sweep jobs: <group>_rf<N>_*; rerun-failed jobs: retry_catapult_<group>_rf<N>
+        if len(cols) == 5 and (cols[1].startswith(group_rf + "_") or cols[0] == driver_id
+                               or cols[1] == "retry_catapult_" + group_rf):
             rows.append(cols)
     return rows
 
