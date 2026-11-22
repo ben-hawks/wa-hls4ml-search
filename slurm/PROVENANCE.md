@@ -205,6 +205,59 @@ and a Catapult time. List: `$SCRATCH/al_replay/regen_targets.tsv` (run, stem, re
 | `run_20260605_031557_3b90ed92` | 2 |
 | `run_20260605_143602_67b69911` | 7 |
 
+### 3-layer designs resynthesised on 2026-11-20 to 22 (second pass)
+
+Two more groups of 3-layer designs were synthesised again so that the archived tarball
+is the synthesis that wrote the report. Same method as above: own archived model (same
+weights), Catapult 2026.1_1 ultra on `fasic-135413`, `express_amsc`, `tools.rerun_failed`,
+`archive_sync.py --replace-stems` with backups, `make archive-verify` VERIFIED per run.
+
+- 218 designs in `run_20260522_214453_7dd5508f` whose QoR was good but whose log stopped
+  after 9 to 12 of 13 steps: Catapult had restarted in solution `myproject.v2`, which the
+  tarball did not keep. Tag `regen218`, backups `*_stale_regen218_20261120/`, all 218
+  with 13 steps. List: `$SCRATCH/al_replay/short_logs.tsv`.
+- 2107 of the 3,172 designs of "3-layer reports from reruns, tarballs from the
+  first attempt" (all runs except the three slowest, see below). Tags `regenmm*`, backups
+  `*_stale_regenmm_20261120/`. Lists and QoR comparisons: `$SCRATCH/al_replay/regen_mm/state/`.
+  Against the archived report: latency and throughput identical for 2088 of 2088,
+  area median +0.00%, largest -5.93%.
+  Catapult time 178 h in the first attempts, 112 h in the new runs
+  (median ratio per design 0.83).
+
+  Label fix: in `run_20260604_173538_d4da9e4b` (19 designs, group
+  `3l_sz64_inp_l1b`) the archived reports came from the shared June folder
+  `rerun_rf4_rerun2/`, which also held `3l_sz64_inp_l1a` designs with the same
+  stems: they described an `inp_l1a` network (layer 1 width 4), not the stem's
+  `inp_l1b` network (layer 1 width 64). The new results, from each design's own
+  archived model, replace those wrong labels; they are excluded from the QoR
+  comparison above. Models trained on the archive before 2026-11-22 saw them.
+
+Not resynthesised: 1065 designs, mostly the three RF 1 runs with a 64-wide layer
+(`run_20260604_200216_be9fcdf2`, `run_20260531_093401_e6edde98`,
+`run_20260527_074357_aff0d65c`, about 364 Catapult-hours), plus `dense_3l_816`, whose
+archived tarball holds no model. Their tarball is a complete first attempt, so their
+Catapult time is a full synthesis of the same design; at the measured ratio it would
+change by about -39 h in total (231 h archived).
+
+| Archived run | Designs |
+|---|---|
+| `run_20260521_193026_cba4319e` | 47 |
+| `run_20260522_214453_7dd5508f` | 305 |
+| `run_20260524_141002_d30e0a91` | 69 |
+| `run_20260525_095507_5d107c91` | 44 |
+| `run_20260526_025959_d64af1bb` | 14 |
+| `run_20260528_121757_f758fd3a` | 235 |
+| `run_20260529_131718_42b83b2b` | 136 |
+| `run_20260530_130622_1329d506` | 147 |
+| `run_20260601_090902_4db63227` | 251 |
+| `run_20260601_091721_d8d2e774` | 186 |
+| `run_20260602_175454_3852b272` | 104 |
+| `run_20260603_083059_83e7d4d3` | 165 |
+| `run_20260603_083059_aef76e2f` | 99 |
+| `run_20260604_173538_d4da9e4b` | 19 |
+| `run_20260605_031557_3b90ed92` | 160 |
+| `run_20260605_143602_67b69911` | 126 |
+
 ## Group 3 — 2-layer cartesian family
 
 Was: eight `run_dense_2layers_cartesian*.sh` scripts over `common/dense2layer_cartesian.sh`.
