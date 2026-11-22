@@ -20,6 +20,13 @@ Read-only. Measure; don't quote the documents.
   one reuse factor, each with `reports/<stem>.json`, `tarballs/<stem>.tar.gz` and
   `source_dir.txt` (its scratch origin). Some hold `reports_stale_*`/`tarballs_stale_*`
   backups and `archive_sync.log` from later repairs.
+- `nangate45/design_cost_nangate45.tsv`: per-design Catapult time and peak memory read
+  from the tarballs (`make design-cost`), one row per design of the training set; reports
+  have no time field, so runtime questions start here, not from the tarballs.
+  `nangate45/corrections_20261122/corrected_designs.tsv`: 3-layer designs resynthesised
+  in 2026-11 and the ones whose tarball is still an earlier attempt than the report
+  (status `tarball_first_attempt`: QoR right, time from that attempt). Data built from
+  the archive before 2026-11-22 has stale QoR for those designs; rebuild it.
 - `README.md`: hand-written index with per-run notes (weights fixed vs programmable,
   completeness); `scripts/` there holds `check_dataset.py` (its own validator; writes
   caches into the archive unless given paths elsewhere) and transfer scripts; `backup/`.

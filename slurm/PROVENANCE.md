@@ -235,9 +235,23 @@ weights), Catapult 2026.1_1 ultra on `fasic-135413`, `express_amsc`, `tools.reru
 Not resynthesised: 1065 designs, mostly the three RF 1 runs with a 64-wide layer
 (`run_20260604_200216_be9fcdf2`, `run_20260531_093401_e6edde98`,
 `run_20260527_074357_aff0d65c`, about 364 Catapult-hours), plus `dense_3l_816`, whose
-archived tarball holds no model. Their tarball is a complete first attempt, so their
-Catapult time is a full synthesis of the same design; at the measured ratio it would
-change by about -39 h in total (231 h archived).
+archived tarball holds no model. The check below found the 228 of `be9fcdf2` consistent
+after all (report, tarball and log one attempt), so 837 remain whose tarball and log are
+an earlier attempt than the report: 503 in `e6edde98`, 333 in `aff0d65c` and
+`dense_3l_816`. Their report QoR is right; their Catapult time is that of a complete
+earlier synthesis of the same design, about -39 h in total at the measured ratio (231 h
+archived for the 1065).
+
+Checked on 2026-11-22 for all 3,768 designs (the 378 above, the 218, the 2,107 and the
+1,065), from the archive: QoR present; the report equal to the `report.json` inside the
+tarball; the model in the tarball with the report's layer widths; the widths within the
+group's catalog row; one complete row in the cost table; group amsc011. All 2,703
+resynthesised designs pass (5 with a Catapult retry inside the new tarball, which the
+cost table counts). The result, per design, is in the archive:
+`nangate45/corrections_20261122/corrected_designs.tsv` (status `ok`, `ok_retry` or
+`tarball_first_attempt`), with the check script and its output, and the per-design
+Catapult time for the 484,592 designs is `nangate45/design_cost_nangate45.tsv` (both
+described in the archive README).
 
 | Archived run | Designs |
 |---|---|
