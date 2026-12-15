@@ -10,7 +10,7 @@ only the candidates are listed.
 
 With --apply each candidate's old report and tarball are moved to
 data/reports/raw_stale_<tag>/ and tarballs_stale_<tag>/, the pipeline's own
-iter_manager_catapult._process_single_build writes new ones, and if the new
+wa_search.backends.catapult.process_build writes new ones, and if the new
 report is not good the old files are moved back. Every outcome is appended to
 <run>/reparsed_<tag>.tsv. Nothing outside the run directory is touched.
 
@@ -23,23 +23,12 @@ import collections
 import datetime
 import os
 import sys
-import types
 from multiprocessing import Pool
 
 from slurm.tools.run_status import is_good  # noqa: E402
 from slurm.tools.design_show import has_qor_attempt  # noqa: E402
 
-im = None  # iter_manager_catapult, imported lazily with stubs
-
-
-def load_pipeline():
-    global im
-    for name in ("tensorflow", "tensorflow.keras", "tensorflow.keras.models", "qkeras", "qkeras.utils"):
-        sys.modules.setdefault(name, types.ModuleType(name))
-    sys.modules["tensorflow.keras.models"].model_from_json = None
-    sys.modules["qkeras.utils"]._add_supported_quantized_objects = None
-    import iter_manager_catapult  # noqa: E402
-    im = iter_manager_catapult
+from wa_search.backends import catapult  # noqa: E402  (needs no TensorFlow)
 
 
 def candidates(run_dir, only=None):
@@ -71,7 +60,7 @@ def one(job):
             moved.append((src, dst))
     err = ""
     try:
-        ok = im._process_single_build(os.path.join(run_dir, "build", stem, "catapult_native"), run_dir)
+        ok = catapult.process_build(os.path.join(run_dir, "build", stem, "catapult_native"), run_dir)
     except Exception as e:  # restore below
         ok, err = False, " " + repr(e)[:200]
     if ok and is_good(j) and os.path.exists(t):
@@ -116,7 +105,6 @@ def main():
                   " --workers 64'" % (os.path.abspath(__file__), run_dir))
         return 0
 
-    load_pipeline()
     for d in ("data/reports/raw_stale_" + args.tag, "tarballs_stale_" + args.tag):
         os.makedirs(os.path.join(run_dir, d), exist_ok=True)
     with Pool(args.workers) as pool:

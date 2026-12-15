@@ -93,7 +93,7 @@ SLURM dispatches array task N to a compute node
   ↓ activates venv, runs:
     python iter_manager_catapult.py --run-single-job "${JOB_LINE}"
   ↓ iter_manager parses job line into kwargs, calls...
-  _run_catapult_flow(hls_dir, shell_script, flow_tcl, cfg_json)
+  run_flow(hls_dir, shell_script, flow_tcl, cfg_json)   (wa_search/backends/catapult.py)
   ↓ which runs catapult_shell.sh inside apptainer
   ↓ catapult_shell.sh sources ~/bin/cad_env_perlmutter.sh, overrides LM_LICENSE_FILE
     + SALT_LICENSE_SERVER + CATAPULT_PATH, invokes:
@@ -103,7 +103,7 @@ SLURM task exits 0
   ↓ slurm.job_array.submit's polling loop sees task gone from squeue
   ↓ once all tasks done, control returns to iter_manager_catapult.py
 iter_manager_catapult.py
-  ↓ calls _collect_reports(run_dir): parses each catapult_native/ →
+  ↓ calls collect_reports(run_dir): parses each catapult_native/ →
     JSON report; bundles into tar.gz per task
 DONE — outputs in $SCRATCH/catapult_*/run_<timestamp>/{data/reports/raw,tarballs}/
 ```
