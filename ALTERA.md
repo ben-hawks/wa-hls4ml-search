@@ -21,34 +21,36 @@ version, so the two never mix unnoticed.
 
 Only the `Resource` strategy exists in this flow; the reuse factor is the knob.
 
-## Environments
+## Environment
 
-| Models | Install | Python |
-|---|---|---|
-| QKeras (the existing dataset's generator, `gen_models.py`) | `pip install -r requirements.altera.txt` | 3.10 |
-| HGQ2 (Keras 3) | `pip install -r requirements.altera-hgq2.txt` | 3.11 |
-
-The two cannot share a venv (Keras 2 against Keras 3).
+Altera data is generated from HGQ2 models: `pip install -r requirements.altera-hgq2.txt` (Python 3.11, Keras 3).
+`requirements.altera.txt` is the QKeras alternative (Python 3.10); the two cannot share a venv.
 
 ## Steps
 
 ```bash
 export WA_SITE=aces          # slurm/sites/aces.json: account, paths, node and job limits
 
-# 1. Write the hls4ml projects (login node or a small job; no tools needed).
-python iter_manager_altera.py prepare BATCH.json --run-dir RUN --rf 4 --build-type report
+# 1. Generate the HGQ2 models of a catalog row (or of a candidates file).
+python gen_models_hgq2.py --group demo_1l_20 --out MODELS
 
-# 2. Lay the designs out as SLURM jobs and look at the plan.
+# 2. Write the hls4ml projects (login node or a small job; no tools needed).
+python iter_manager_altera.py prepare MODELS --run-dir RUN --rf 4 --build-type report
+
+# 3. Lay the designs out as SLURM jobs and look at the plan; add --submit to send them.
 python iter_manager_altera.py jobs --run-dir RUN --cpus-per-design 4 --mem-per-design-gb 32
-
-# 3. The same with --submit to send them.
 ```
 
-`MODELS` is a `gen_models.py` batch JSON (QKeras) or a folder of `<stem>.keras`
-files (HGQ2). Results land in `RUN/reports/<stem>.json` (common shape),
+`gen_models_hgq2.py` writes `<stem>.keras` per design and a `designs.json`
+manifest. Stems and designs are those of `gen_models.py --cartesian` for the
+same catalog row, or of the candidates file given with `--candidates`.
+`prepare` also takes a `gen_models.py` batch JSON (QKeras).
+
+Results land in `RUN/reports/<stem>.json` (common shape),
 `RUN/reports/raw/<stem>.json` (hls4ml's own report) and
 `RUN/tarballs/<stem>.tar.gz`. A design with a tarball is skipped, so `jobs` can
-be rerun after a timeout and only plans what is left.
+be rerun after a timeout and only plans what is left. A design hls4ml cannot
+convert is listed with the error in `RUN/prepare_failed.tsv` and left out.
 
 ### Build types
 
@@ -56,6 +58,13 @@ be rerun after a timeout and only plans what is left.
 |---|---|---|---|
 | `report` (default) | HLS only | none | estimated ALUTs, registers, DSPs, RAMs; latency and interval |
 | `fpga` | full Quartus compile | one seat per design | the above plus ALMs, fitted resources, fmax |
+
+### IO type
+
+`--io-type io_parallel` is the default, as in the Vivado dense datasets. In
+`io_stream`, hls4ml 1.3.1 refuses an HGQ2 design when the elements of a layer's
+output need different widths, which depends on the weight values: 2 of 6
+four-layer test designs were refused.
 
 ### Using every license seat
 
@@ -73,27 +82,46 @@ When one-node jobs would exceed the job limit, jobs take several nodes and
 `license_servers_aces.json` (copy `license_servers_aces.example.json`) or
 `--seats`. `--reserve-jobs N` keeps N of the job limit free for other work.
 
-## HGQ2 models and precision
+## Target and built bit widths
 
-For an HGQ2 model hls4ml does not use the configured bit widths as they are. It
-derives each type from the quantizers and the weight values, and in `io_stream`
-this cannot be switched off (hls4ml 1.3.1 refuses `bit_exact=False` there). The
-derived types are saved per design under `design.precisions` in the report, so
-they can be used as features.
+For an HGQ2 model hls4ml does not build the configured widths as they are: it
+derives each type from the quantizers and the weight values. Every report
+therefore carries three views of the bit width under `design`, so a surrogate
+model can be trained on any of them:
 
-Measured with hls4ml 1.3.1 on a 16-32-8 dense model configured for 8-bit
-weights (1 sign, 2 integer, 5 fractional bits), `io_stream`:
-
-| Weights drawn from | Weight type built | First layer accumulator |
+| Field | What | Known before synthesis |
 |---|---|---|
-| Keras default (Glorot) | 6 bits | 15 bits |
-| uniform in ±0.2 | 6 bits | 14 bits |
-| uniform in ±0.9 | 6 bits | 17 bits |
-| uniform in ±3.5 | 8 bits | 19 bits |
+| `spec.bitwidth` | the catalog's bitwidth: what the design was asked to be | yes |
+| `bitwidth.layers[].<x>.target` | what the layer's quantizer allows | yes |
+| `bitwidth.layers[].<x>.built` | the type hls4ml put in the hardware | after `prepare` (seconds, no tools) |
 
-So the configured width is an upper bound, and what is built depends on the
-weight values. Three different seeds of the default initializer gave the same
-types.
+`<x>` is `weight`, `bias`, `input` (first layer), `output`, and `accum` (built
+only). A width is `{"bits", "integer", "signed"}`, `integer` without the sign
+bit. `bitwidth.summary` holds design-level numbers for both views:
+`weight_{target,built}_{max,min,mean}`, `output_{target,built}_{max,min}` and
+`parameter_bits_{target,built}` (bits times the number of weights and biases).
+`spec` also records sizes, activations, the weight initialization and the seed;
+`precisions` keeps hls4ml's full type strings (rounding and overflow modes).
+
+Example, an 8-bit one-layer design with default (Glorot) weights:
+
+```json
+"weight": {"target": {"bits": 8, "integer": 2, "signed": true},
+           "built":  {"bits": 6, "integer": 0, "signed": true}},
+"output": {"target": {"bits": 8, "integer": 2, "signed": false},
+           "built":  {"bits": 8, "integer": 2, "signed": false}}
+```
+
+Notes:
+
+- `gen_models_hgq2.py --weight-init` sets how far the two views differ.
+  `glorot` (default) gives small weights, so built weights are narrower than
+  the target (2 bits narrower in the demo group). `full_range` draws weights
+  over the whole quantizer range, so built equals target.
+- An all-zero bias (the default) is built as hls4ml's placeholder type, 2 bits
+  with a meaningless integer field.
+- The built widths come from `prepare`, so they exist for every design before
+  any synthesis and can be used to choose what to synthesize.
 
 ## Setting up ACES
 

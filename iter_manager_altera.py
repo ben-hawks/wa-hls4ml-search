@@ -26,6 +26,7 @@ import glob
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -40,15 +41,25 @@ TAR_EXCLUDE = ("CMakeFiles", "qdb", "tmp-clearbox", "db", "incremental_db")
 
 
 def load_models(path):
-    """Yield (stem, model) from a batch JSON or a folder of .keras files."""
+    """Yield (stem, model, spec) from a batch JSON or a folder of .keras files.
+
+    spec is what the design was asked to be, from the designs.json that
+    gen_models_hgq2.py writes next to the models ({} without one)."""
     if os.path.isdir(path):
         import keras
         try:
             import hgq  # noqa: F401  (registers the HGQ2 layers so saved models load)
         except ImportError:
             pass
+        specs = {}
+        if os.path.exists(os.path.join(path, "designs.json")):
+            with open(os.path.join(path, "designs.json")) as f:
+                manifest = json.load(f)
+            common = {k: manifest.get(k) for k in ("generator", "framework", "group", "candidates")}
+            specs = {stem: dict(common, **d) for stem, d in manifest.get("designs", {}).items()}
         for f in sorted(glob.glob(os.path.join(path, "*.keras"))):
-            yield os.path.basename(f)[:-len(".keras")], keras.saving.load_model(f)
+            stem = os.path.basename(f)[:-len(".keras")]
+            yield stem, keras.saving.load_model(f), specs.get(stem, {})
         return
     from tensorflow.keras.models import model_from_json
     from qkeras.utils import _add_supported_quantized_objects
@@ -56,7 +67,7 @@ def load_models(path):
     _add_supported_quantized_objects(custom_objects)
     with open(path) as f:
         for stem, desc in json.load(f).items():
-            yield stem, model_from_json(desc, custom_objects=custom_objects)
+            yield stem, model_from_json(desc, custom_objects=custom_objects), {}
 
 
 def cmd_prepare(args):
@@ -66,17 +77,27 @@ def cmd_prepare(args):
         sys.exit("prepare: target %s is built by %s, not altera" % (args.target, target["backend"]))
     build_root = os.path.join(args.run_dir, "build")
     os.makedirs(build_root, exist_ok=True)
-    lines, n_skipped = [], 0
+    lines, failed, n_skipped = [], [], 0
     for source in args.models:
-        for stem, model in load_models(source):
+        for stem, model, spec in load_models(source):
             build_dir = os.path.abspath(os.path.join(build_root, stem))
             if os.path.exists(os.path.join(build_dir, "wa_job.json")):
                 n_skipped += 1
             else:
-                backend.prepare(model, build_dir, target, {
-                    "project_name": stem, "reuse_factor": args.rf, "io_type": args.io_type,
-                    "clock_period": args.clock_period, "build_type": args.build_type, "flow": args.flow})
+                try:
+                    backend.prepare(model, build_dir, target, {
+                        "project_name": stem, "reuse_factor": args.rf, "io_type": args.io_type,
+                        "clock_period": args.clock_period, "build_type": args.build_type,
+                        "flow": args.flow, "spec": spec})
+                except Exception as e:      # one design hls4ml cannot convert must not stop the rest
+                    shutil.rmtree(build_dir, ignore_errors=True)
+                    failed.append((stem, "%s: %s" % (type(e).__name__, " ".join(str(e).split())[:300])))
+                    continue
             lines.append(build_dir)
+    # Designs hls4ml could not convert are listed, not built: a design missing
+    # from the results is then explained rather than silently absent.
+    with open(os.path.join(args.run_dir, "prepare_failed.tsv"), "w") as f:
+        f.write("".join("%s\t%s\n" % row for row in failed))
     joblist = os.path.join(args.run_dir, "joblist.txt")
     with open(joblist, "w") as f:
         f.write("".join(line + "\n" for line in lines))
@@ -85,6 +106,9 @@ def cmd_prepare(args):
                    "clock_period": args.clock_period, "build_type": args.build_type,
                    "models": [os.path.abspath(m) for m in args.models]}, f, indent=2)
     print("prepared %d design(s) (%d already there) -> %s" % (len(lines) - n_skipped, n_skipped, joblist))
+    if failed:
+        print("%d design(s) could not be converted; see %s (first: %s: %s)"
+              % (len(failed), os.path.join(args.run_dir, "prepare_failed.tsv"), failed[0][0], failed[0][1][:120]))
 
 
 def _paths(build_dir):
@@ -125,7 +149,8 @@ def cmd_run_one(args):
     normalized["latency"]["clock_target_ns"] = job.get("clock_period")
     normalized["design"] = {k: job[k] for k in ("project_name", "reuse_factor", "io_type", "clock_period",
                                                 "build_type", "flow", "part", "hls4ml_version")}
-    normalized["design"]["precisions"] = job.get("precisions", [])
+    for key in ("spec", "bitwidth", "precisions"):
+        normalized["design"][key] = job.get(key)
     with open(paths["raw"], "w") as f:
         json.dump(raw, f, indent=2)
     with open(paths["report"], "w") as f:
@@ -239,7 +264,9 @@ def create_parser():
     p.add_argument("--run-dir", required=True)
     p.add_argument("--target", default="agilex7", help="a target of slurm/targets.json built by altera")
     p.add_argument("--rf", type=int, default=1, help="reuse factor of this run")
-    p.add_argument("--io-type", choices=["io_stream", "io_parallel"], default="io_stream")
+    p.add_argument("--io-type", choices=["io_parallel", "io_stream"], default="io_parallel",
+                   help="io_parallel (default) converts every dense design; in io_stream hls4ml 1.3.1 "
+                        "refuses HGQ2 designs whose outputs need different widths per element")
     p.add_argument("--clock-period", type=float, default=5)
     p.add_argument("--build-type", choices=["report", "fpga"], default="report",
                    help="report: HLS estimates only; fpga: full Quartus compile (one license each)")

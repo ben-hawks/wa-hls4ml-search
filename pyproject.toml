@@ -19,6 +19,7 @@ py-modules = [
     "catapult_report",
     "compute_coverage_metrics",
     "gen_models",
+    "gen_models_hgq2",
     "iter_manager_altera",
     "iter_manager_catapult",
     "iter_manager_v2",

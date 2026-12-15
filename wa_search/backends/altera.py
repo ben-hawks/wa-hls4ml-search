@@ -25,6 +25,7 @@ import os
 import shutil
 import subprocess
 
+from wa_search import bitwidths
 from wa_search.backends.base import Backend
 
 FLOWS = {
@@ -118,8 +119,9 @@ class AlteraBackend(Backend):
         model: a Keras/QKeras or HGQ2 model. target: an entry of
         slurm/targets.json (its 'part': a device family or a part number).
         options: project_name (the design's stem; required, it names the IP and
-        keeps the output reproducible), reuse_factor (1), io_type ('io_stream'),
-        clock_period (5 ns), build_type ('report'), flow, default_precision.
+        keeps the output reproducible), reuse_factor (1), io_type ('io_parallel'),
+        clock_period (5 ns), build_type ('report'), flow, default_precision,
+        spec (what the design was asked to be; copied into the job).
         """
         import hls4ml
 
@@ -138,16 +140,21 @@ class AlteraBackend(Backend):
                             options.get("default_precision", "ac_fixed<16,6>"))
         hls_model = hls4ml.converters.convert_from_keras_model(
             model, hls_config=config, output_dir=build_dir, backend=backend,
-            part=target["part"], io_type=options.get("io_type", "io_stream"),
+            part=target["part"], io_type=options.get("io_type", "io_parallel"),
             clock_period=options.get("clock_period", 5), project_name=options["project_name"])
         hls_model.write()
 
         job = {"build_dir": os.path.abspath(build_dir), "build_type": build_type, "flow": flow,
                "project_name": options["project_name"], "part": target["part"],
                "target": target.get("name"), "reuse_factor": reuse_factor,
-               "io_type": options.get("io_type", "io_stream"),
+               "io_type": options.get("io_type", "io_parallel"),
                "clock_period": options.get("clock_period", 5),
                "hls4ml_version": hls4ml.__version__,
+               # what the design was asked to be, what its quantizers allow and
+               # what hls4ml built: see wa_search/bitwidths.py
+               "spec": options.get("spec") or {},
+               "bitwidth": bitwidths.combine(bitwidths.target_from_model(model),
+                                             bitwidths.built_from_hls_model(hls_model)),
                "precisions": layer_precisions(hls_model)}
         with open(os.path.join(build_dir, JOB_FILE), "w") as f:
             json.dump(job, f, indent=2)
