@@ -26,23 +26,14 @@ import sys
 
 from slurm import site_config as site
 ARCHIVE, TECH_DIRS = site.ARCHIVE, site.TECH_DIRS
-REQUIRED_METRICS = ("total_area", "latency_cycles", "thruput_cycles")
+from wa_search import report as qor  # noqa: E402
+REQUIRED_METRICS = qor.CATAPULT_REQUIRED
 
 
 def is_good(path):
-    """Same rule as check_dataset.check_json(): parseable, positive QoR metrics."""
-    try:
-        with open(path) as f:
-            q = json.load(f).get("QOFRSummary")
-    except Exception:
-        return False
-    if not isinstance(q, dict):
-        return False
-    for key in REQUIRED_METRICS:
-        val = q.get(key)
-        if isinstance(val, bool) or not isinstance(val, (int, float)) or val <= 0:
-            return False
-    return True
+    """Same rule as check_dataset.check_json(): parseable, positive QoR metrics
+    (wa_search.report.is_good_catapult)."""
+    return qor.is_good_file(path, "catapult")
 
 
 def stems(directory, suffix):

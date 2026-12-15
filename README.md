@@ -25,6 +25,24 @@ run through `make` targets and archived to
 
 ---
 
+## Layout
+
+| Path | What |
+|---|---|
+| `gen_models.py` | Generates the Keras/QKeras models to synthesise |
+| `iter_manager_v2.py`, `run_search_iteration.py` | Vivado/Vitis flow: hls4ml conversion and synthesis of model batches |
+| `iter_manager_catapult.py`, `catapult_report.py`, `util/catapult_*` | Catapult flow |
+| `wa_search/backends/` | One class per synthesis tool behind a common interface (`prepare`, `run`, `parse_report`, `is_good`, `normalize`); a new tool is a new class here plus an entry in `slurm/targets.json` |
+| `wa_search/report.py` | The report shape every backend's results map to |
+| `slurm/` | Sweep catalog, targets, site facts, job planner, status and archive tools |
+| `HPRC_scripts/`, `kube/`, `docker/` | Running the Vivado flow on TAMU HPRC and on Kubernetes |
+| `tests/`, `slurm/tests/` | Unit tests (`python -m pytest`) and the design-space checks; `ci/tests.yml` is a GitHub workflow that runs both once copied to `.github/workflows/` |
+
+`pip install -e .` makes the packages importable from anywhere; `pip install -e .[qkeras]`
+adds the pinned model and synthesis stack from `requirements.venv.txt`.
+
+---
+
 ## Overview
 The standard flow for running a large scale generation & synthesis job is as follows:
 

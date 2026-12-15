@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wa-hls4ml-search"
+version = "0.1.0"
+description = "Large-scale hls4ml conversion and synthesis sweeps for the wa-hls4ml surrogate model datasets"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+# The sweep and status tools (slurm/, wa_search/report.py) need only the standard
+# library. The model and synthesis stack is an extra, pinned in one file.
+dynamic = ["optional-dependencies"]
+
+[tool.setuptools]
+py-modules = [
+    "callbacks",
+    "catapult_report",
+    "compute_coverage_metrics",
+    "gen_models",
+    "iter_manager_catapult",
+    "iter_manager_v2",
+    "run_search_iteration",
+]
+
+[tool.setuptools.packages.find]
+include = ["wa_search*", "slurm*", "util*", "deprecated*"]
+
+[tool.setuptools.package-data]
+slurm = ["*.json", "*.tsv", "sites/*.json", "tests/*.tsv"]
+
+[tool.setuptools.dynamic.optional-dependencies]
+# TensorFlow 2.11 + QKeras + hls4ml 0.8.1: the Vivado and Catapult datasets' stack.
+qkeras = { file = ["requirements.venv.txt"] }
+test = { file = ["requirements.test.txt"] }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

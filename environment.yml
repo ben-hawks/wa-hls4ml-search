@@ -347,4 +347,3 @@ dependencies:
       - wget==3.2
       - widgetsnbextension==4.0.10
       - wrapt==1.14.1
-prefix: /home/bhawks/mambaforge/envs/wa-hls4ml-search

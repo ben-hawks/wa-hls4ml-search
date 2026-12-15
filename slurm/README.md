@@ -9,6 +9,8 @@ This directory contains the SLURM-specific code for running Catapult HLS synthes
 | `__init__.py` | Package marker + public API doc |
 | `site.json`, `site_config.py` | Site facts (account, archive and tech folders, venv, Catapult tree, license file, node memory, express QOS names, scratch purge age) and their reader. `site_config.py get KEY` / `venv` / `licenses` / `seats` / `techs` / `archive-dir TECH` / `tech RUN_DIR` for shell and make. |
 | `defaults.json`, `defaults_config.py` | Job defaults (QOS, time, memory, slots, retry rounds, Catapult version and product): starting points every run may override, and their reader. `defaults_config.py SECTION KEY` / `catapult-ver` / `catapult-product`. |
+| `targets.json`, `targets.py` | Synthesis targets: what a design is built for (an ASIC library, an FPGA part) and which backend builds it. The catalog's `tech` column names one. `targets.py list` / `get NAME KEY`. |
+| `plan.py` | Packs a sweep's concurrent designs into jobs: fills nodes by cores and memory per design, never asks for more slots than license seats, and stays inside the site's `limits` (jobs per user, nodes, nodes per job) by using multi-node jobs when jobs are the scarce thing. `python3 -m slurm.plan --designs N --seats N --cpus-per-design C --mem-per-design-gb G`. |
 | `cli.py` | `add_slurm_args(parser)` — argparse group for `--slurm`, `--slurm-account`, `--slurm-time`, `--slurm-qos`, `--slurm-constraint`, `--collect-slurm` |
 | `job_array.py` | `write_script(...)` and `submit(...)` — render `job_array.sh` SBATCH script, `sbatch` it, poll `squeue` until done, check `sacct` for failures |
 | `tools/` | The tools behind the `make` targets (facts, gates, sweep helpers); a package, run as `python3 -m slurm.tools.<name>` from the repo root |
@@ -18,6 +20,20 @@ This directory contains the SLURM-specific code for running Catapult HLS synthes
 | `legacy/run_pilot.sh` | 5-task pilot (toy models, ~5 min) |
 | `legacy/run_scale.sh` | 100-task production run (real models, ~45 min wall-clock with the 32-node QoS cap) |
 | `legacy/run_scale_toy.sh` | 100-task toy stress test (~12 min, 99/100 success rate) |
+
+### A second site
+
+`WA_SITE=<name>` makes every tool read `slurm/sites/<name>.json` instead of `slurm/site.json`.
+A site file holds the same keys; `limits` is what `plan.py` packs within:
+
+| Key | Meaning |
+|---|---|
+| `limits.max_jobs` | jobs one user may have queued or running at once (array tasks count one each) |
+| `limits.max_nodes` | nodes in use at once |
+| `limits.max_nodes_per_job` | largest job the scheduler accepts |
+| `limits.node_cores`, `node_usable_gb` | what one node offers |
+
+A limit a site does not list is not applied.
 
 ### Catapult ASIC sweeps
 
@@ -32,12 +48,12 @@ the catalog:
 |---|---|
 | `sweep.sh` | The only thing you submit: `sbatch slurm/sweep.sh <group> [--rf ...] [--nodes N] [--qos ...]`. `--list` prints a group's parameters; `DRY_RUN=1` builds everything and submits nothing. |
 | `sweeps.tsv` | The catalog: one row per campaign group (sizes, bitwidths, activations, reuse factors, sampling mode). Add rows, never edit them — see the header. |
-| `sweeplib/sweep_spec.py` | Parses a row and renders it back to the model-generator config and the flow-config overrides. |
+| `sweeplib/sweep_spec.py` | Parses a row and renders it back to the model-generator config and the flow-config overrides. `python3 -m slurm.sweeplib.sweep_spec GROUP summary\|field NAME\|gen-config OUT\|flow-sets RF` is how `sweep.sh` reads a row. |
 | `sweeplib/candidates.py` | Candidate list generators for the sampled modes (N-layer LHS, sz128). |
 | `sweeplib/build_joblist.py` | Candidates → models → joblist, building networks from scratch or rebuilding them from an archived 45nm tarball. |
 | `sweeplib/orchestrate.sh` | The submit / poll / retry / archive loop, in one copy. |
 | `sweeplib/enumerate_space.py` | Enumerates a group's designs without building models; the oracle behind the design-space check. |
-| `tests/check_design_space.py` | Asserts the catalog still describes exactly the archived design space. Run after touching `sweeps.tsv`. |
+| `tests/check_design_space.py` | Asserts the catalog still describes exactly the archived design space. Run after touching `sweeps.tsv`. Away from the archive it regenerates the candidate lists a generator owns and holds them to the golden hashes, and skips the lists sampled from the archive. |
 
 ### Tools (`tools/`)
 

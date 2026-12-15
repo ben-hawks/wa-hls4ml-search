@@ -20,6 +20,8 @@ Shell and make:
     site_config.py tech RUN_DIR     archive folder for a run, or exit 1 with the reason
     site_config.py group FOLDER     catalog group and RF of a catapult_<group>_rf<N> folder
 
+WA_SITE=<name> selects slurm/sites/<name>.json instead of slurm/site.json.
+
 Named site_config, not site, so it never shadows Python's own site module.
 """
 
@@ -31,8 +33,15 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 
-with open(os.path.join(HERE, "site.json")) as _f:
-    SITE = json.load(_f)
+# WA_SITE=<name> reads slurm/sites/<name>.json, for a second cluster; unset, the
+# site is slurm/site.json (Perlmutter).
+SITE_NAME = os.environ.get("WA_SITE", "")
+SITE_FILE = os.path.join(HERE, "sites", SITE_NAME + ".json") if SITE_NAME else os.path.join(HERE, "site.json")
+try:
+    with open(SITE_FILE) as _f:
+        SITE = json.load(_f)
+except (IOError, OSError):
+    sys.exit("site_config: WA_SITE=%s but there is no %s" % (SITE_NAME, SITE_FILE))
 
 ARCHIVE = SITE["archive"]
 TECH_MAP = {k: v for k, v in SITE["archive_tech_dirs"].items() if not k.startswith("_")}
@@ -44,6 +53,9 @@ LICENSE_FILE = os.path.join(REPO, SITE["license_file"])
 CATALOG = os.path.join(HERE, "sweeps.tsv")
 TECH_STARTUP = {k: v for k, v in SITE.get("tech_startup", {}).items() if not k.startswith("_")}
 CATAPULT_LAUNCHER = os.path.join(REPO, SITE["catapult_launcher"])
+# Scheduler and node limits the job planner (slurm/plan.py) packs within; a
+# limit a site does not list is not applied.
+LIMITS = {k: v for k, v in SITE.get("limits", {}).items() if not k.startswith("_")}
 
 
 def venv():

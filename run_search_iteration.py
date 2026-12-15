@@ -7,6 +7,7 @@ import hls4ml
 import argparse
 import json
 from util.json_dataset_processor import process_json_entry
+from wa_search.backends import vivado as vivado_flow
 import logging
 
 # Configure logging
@@ -14,26 +15,9 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 def _setup_hls4ml_backend():
-    """
-    Setup the HLS4ML backend based on available environment variables.
-    
-    Returns:
-        str: The backend name ('Vitis' or 'Vivado')
-    """
-    try:
-        os.environ['PATH'] = os.environ['XILINX_VIVADO'] + '/bin:' + os.environ['PATH']
-        os.environ['PATH'] = os.environ['XILINX_VITIS'] + '/bin:' + os.environ['PATH']
-        hls4ml_backend = 'Vitis'
-        logger.info("Using Vitis backend")
-    except KeyError:
-        try:
-            os.environ['PATH'] = os.environ['XILINX_VIVADO'] + '/bin:' + os.environ['PATH']
-            hls4ml_backend = 'Vivado'
-            logger.info("Using Vivado backend")
-        except KeyError:
-            hls4ml_backend = 'Vivado'
-            logger.warning("No Vivado or Vitis environment variables found, using default Vivado backend")
-    
+    """Vitis or Vivado, from the environment (wa_search.backends.vivado.tool_backend)."""
+    hls4ml_backend = vivado_flow.tool_backend()
+    logger.info(f"Using {hls4ml_backend} backend")
     return hls4ml_backend
 
 def make_tarfile(output_filename, source_dir):
@@ -160,32 +144,15 @@ def run_iter(name="model", model_file='/project/model.h5', rf=1, output="/output
         logger.info(f"Creating directory: {hls_dir}")
         
         # Configure HLS
-        config = hls4ml.utils.config_from_keras_model(model, granularity='name', backend=hls4ml_backend)
-        config['Model']['ReuseFactor'] = rf
-        config['Model']['Strategy'] = strat
-        for layer in config['LayerName'].keys():
-            if 'dense' in layer.lower() or 'conv' in layer.lower():
-                config['LayerName'][layer]['ReuseFactor'] = rf
-        
+        config = vivado_flow.hls_config(model, rf, strat, hls4ml_backend)
+
         logger.info("-----------------------------------")
         print_dict(config)
         logger.info("-----------------------------------")
         logger.info(f'Output directory: {hls_dir}, Strategy: {strat}, Part: {part}, backend: {hls4ml_backend}')
         
         # Convert model
-        if conv:
-            cfg_q = hls4ml.converters.create_config(backend=hls4ml_backend)
-            cfg_q['IOType'] = 'io_stream'  # Must set this if using CNNs!
-            cfg_q['HLSConfig'] = config
-            cfg_q['KerasModel'] = model
-            cfg_q['OutputDir'] = hls_dir
-            cfg_q['Part'] = part
-
-            hls_model = hls4ml.converters.keras_to_hls(cfg_q)
-        else:
-            hls_model = hls4ml.converters.convert_from_keras_model(
-                model, hls_config=config, output_dir=hls_dir, part=part, backend=hls4ml_backend
-            )
+        hls_model = vivado_flow.convert(model, config, hls_dir, part, hls4ml_backend, conv=conv)
 
         logger.info("Compiling HLS model")
         hls_model.write()

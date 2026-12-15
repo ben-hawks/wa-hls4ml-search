@@ -14,15 +14,25 @@ pip install -r requirements.txt
 ```
 
 # runner.sh usage
-The runner.sh file is used to launch a slurm batch job which runs simulations in parallel.  
-You can use the runner.sh script like so:  
+`runner.sh` submits one SLURM batch job that runs a campaign's model batches in parallel.
 ```
-bash runner.sh <start_config_num> <end_config_num>
+bash runner.sh <campaign> <start_config_num> <end_config_num>
 ```
-this will submit a slurm batch job for all configs between [start_config_num, end_config_num). Each config will get 1 core.  
+This submits a job for all batches in [start_config_num, end_config_num), one task per batch.
+`bash runner.sh` with no arguments lists the campaigns.
+
 ## Example
 ```
-bash runner.sh 1 49
+bash runner.sh dense_latency 1 49
 ```
-This will run configs 1 - 48 (inclusive) in parallel. Each will use 1 core, so in total the script will request 48 cores.  
-Note that this is currently hardcoded for 2layer configs only.
+This runs dense-latency batches 1 - 48 (inclusive) in parallel, 48 tasks in total.
+
+## Campaigns
+Each file in `campaigns/` holds what one campaign's old `<name>_slurm.sh` script had
+hardcoded: the model batches, output folder, hls4ml strategy, reuse-factor range, job
+resources and Python environment (the `wa-hls4ml` conda env or `HPRC_scripts/venv`).
+`hls4ml_slurm.sh` is the one job script they all use. To add a campaign, copy a file in
+`campaigns/` and edit it.
+
+`VIVADO_SETUP_PATH=/path/to/settings64.sh` in the environment picks another Vivado install
+(default: `/sw/hprc/sw/amd/Vivado/2024.2/settings64.sh`).

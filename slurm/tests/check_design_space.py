@@ -88,6 +88,7 @@ def main():
                      if sp.candidates}
 
     used = {"tsv": 0, "json": 0, "file": 0, "regen": 0}
+    skipped = []
 
     for kind, name, exp_count, exp_sha in read_golden():
         if kind == "sweep":
@@ -119,8 +120,26 @@ def main():
         else:
             src = "file"
             path = os.path.join(ARCHIVE, name)
+            spec = by_candidates.get(name)
             if not os.path.exists(path):
-                failures.append((name, "missing candidates file %s" % path))
+                # Away from the archive (another site, CI) the file cannot be
+                # read. A list a generator owns is regenerated and held to the
+                # golden count and hash instead; a list sampled from the
+                # archive itself can only be checked there.
+                if not os.path.isdir(ARCHIVE) and spec is not None and spec.mode != "archive_lhs":
+                    lines = generate(spec)
+                    blob = ("\n".join(lines) + ("\n" if lines else "")).encode()
+                    got_count, got_sha = blob.count(b"\n"), hashlib.sha256(blob).hexdigest()
+                    used["regen"] += 1
+                    if (got_count, got_sha) != (exp_count, exp_sha):
+                        failures.append((name, "regenerated candidates: expected %d/%s got %d/%s"
+                                         % (exp_count, exp_sha[:12], got_count, got_sha[:12])))
+                    elif args.verbose:
+                        print("  ok  [%-4s] %-44s %8d" % ("regen", name, got_count))
+                elif not os.path.isdir(ARCHIVE):
+                    skipped.append(name)
+                else:
+                    failures.append((name, "missing candidates file %s" % path))
                 continue
             with open(path, "rb") as f:
                 data = f.read()
@@ -128,7 +147,6 @@ def main():
 
             # Where a generator owns this file, regenerate it and require a
             # bit-for-bit match, so the samplers stay pinned to the archive.
-            spec = by_candidates.get(name)
             if spec is not None and spec.mode != "archive_lhs":
                 src = "regen"
                 lines = generate(spec)
@@ -151,6 +169,9 @@ def main():
              used["file"] + used["regen"]))
     print("  of which %d candidates files were regenerated and byte-compared"
           % used["regen"])
+    if skipped:
+        print("  skipped %d archive-sampled candidates files (no archive at %s): %s"
+              % (len(skipped), ARCHIVE, ", ".join(skipped)))
     if failures:
         print("\nFAILED (%d):" % len(failures))
         for name, why in failures:

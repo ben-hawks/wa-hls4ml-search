@@ -16,6 +16,10 @@
   "catapult_root": "/global/common/software/amsc011/public/Siemens/Catapult",
   "license_file": "license_servers_perlmutter.json",
   "node_usable_gb": 460,
+  "limits": {
+    "_doc": "what the job planner (slurm/plan.py) packs within. max_jobs: jobs one user may have queued or running at once; max_nodes: nodes in use at once (here the express QOS group cap, GrpTRES=node=32); max_nodes_per_job; node_cores. Leave a limit out when the site has none.",
+    "max_nodes": 32
+  },
   "express_qos": [
     "express_amsc",
     "express_amsc_g"

@@ -261,3 +261,6 @@ kube/pregen_*jobs*/
 
 # IDE settings
 .idea/
+
+# The unit tests in tests/ are tracked (the rule above is for scratch test folders)
+!/tests/

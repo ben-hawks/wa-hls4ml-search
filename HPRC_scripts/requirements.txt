@@ -1,6 +1,2 @@
-tensorflow==2.11
-qkeras
-hls4ml 
-pyyaml 
-rule4ml
-pyparsing
+# The pinned model and synthesis stack, shared with the Perlmutter venv.
+-r ../requirements.venv.txt
