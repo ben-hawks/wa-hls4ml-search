@@ -6,7 +6,6 @@ from qkeras.utils import _add_supported_quantized_objects
 import hls4ml
 import argparse
 import json
-from deprecated.gen_dense_models_v2 import generate_model_from_config
 from util.json_dataset_processor import process_json_entry
 import logging
 
@@ -115,6 +114,7 @@ def _load_model(model_file, config_str, precision, model):
         # else generate model from config string
         # this method is deprecated, but kept for compatibility with older RF scans
         logger.info("Generating model from config string")
+        from deprecated.gen_dense_models_v2 import generate_model_from_config
         model = generate_model_from_config(config_str, precision, output_dir=".", save_model=False)
         model.summary()
     else:
@@ -221,7 +221,8 @@ def main(args):
     Args:
         args: Parsed command line arguments
     """
-    run_iter(args.name, args.model, args.rf, args.output, args.part, args.hlsproj, args.vsynth, args.hls4ml_strat)
+    run_iter(name=args.name, model_file=args.model, rf=args.rf, output=args.output, part=args.part,
+             hlsproj=args.hlsproj, vsynth=args.vsynth, strat=args.hls4ml_strat)
 
 def create_parser():
     """
@@ -239,7 +240,7 @@ def create_parser():
                        help='Target part')
     parser.add_argument('-o', '--output', type=str, default='/output',
                        help='Output directory')
-    parser.add_argument('-h', '--hlsproj', type=str, default='/project/hls_proj/',
+    parser.add_argument('--hlsproj', type=str, default='/project/hls_proj/',
                        help='HLS project directory')
     parser.add_argument('-r', '--rf', type=int, default=1,
                        help='Reuse factor')

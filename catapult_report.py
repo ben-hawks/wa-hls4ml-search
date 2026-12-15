@@ -73,12 +73,6 @@ def parse_catapult_report(output_dir):
     return report
 
 
-def read_catapult_report(output_dir, full_report=False):
-    report = parse_catapult_report(output_dir)
-    if report is None:
-        return
-
-
 def _load_config(output_dir):
     """Try cat_ai_nn_config_final.json first, fall back to hls4ml_config.yml."""
     json_path = os.path.join(output_dir, 'cat_ai_nn_config_final.json')

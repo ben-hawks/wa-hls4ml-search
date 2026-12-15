@@ -9,7 +9,6 @@ from keras.models import load_model
 from qkeras.utils import _add_supported_quantized_objects
 import hls4ml
 from .keras_parser import config_from_keras_model
-from deprecated.gen_dense_models_v2 import generate_model_from_config
 
 def get_vivado_version():
     xilinx_vivado_path = os.getenv('XILINX_VIVADO', '')
@@ -66,6 +65,7 @@ def process_json_files(input_dir, output_file, model_dir, filelist=None):
                     config_str = model_name.split('_')[-1]
                     precision = int(config_str.split('b')[0])
                     print(config_str)
+                    from deprecated.gen_dense_models_v2 import generate_model_from_config
                     model = generate_model_from_config(config_str[:-1], precision, output_dir=".", save_model=False)
                     model.summary()
                 model_config = config_from_keras_model(model, reuse_factor)
@@ -152,6 +152,7 @@ def process_json_files_filelist(input_dir, output_file, filelist_path):
                 with open(file_path, 'r') as json_file:
                     json_data = json.load(json_file)
 
+                from deprecated.gen_dense_models_v2 import generate_model_from_config
                 model = generate_model_from_config(config_str, precision, output_dir=".", save_model=False)
                 model.summary()
                 model_config = config_from_keras_model(model, reuse_factor)

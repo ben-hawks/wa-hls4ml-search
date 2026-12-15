@@ -176,9 +176,11 @@ def _generate_models(batch_range, batch_size, config_params_arg, output_dir, car
 def _run_catapult_flow(hls_dir, shell_script=None, flow_tcl=None, cfg_json=None):
     hls_dir_abs = os.path.abspath(hls_dir)
 
-    if shell_script == None or flow_tcl == None:
-        repo_dir = os.path.dirname(os.path.abspath(__file__))
+    # Each default applies on its own: passing only one of the two keeps it.
+    repo_dir = os.path.dirname(os.path.abspath(__file__))
+    if shell_script is None:
         shell_script = os.path.join(repo_dir, "Correlator4_scripts", "catapult_shell.sh")
+    if flow_tcl is None:
         flow_tcl = os.path.join(repo_dir, "util", "catapult_hls4ml_flow.tcl")
 
     if cfg_json is None:
@@ -323,7 +325,7 @@ def main(args):
     _generate_models(args.batch_range, args.batch_size, args.gen_model_config_json, generated_models_dir,
                      cartesian=args.cartesian)
 
-    batch_files = sorted(glob.glob(os.path.join(generated_models_dir, "dense_latency_fast_batch_*.json")))
+    batch_files = sorted(glob.glob(os.path.join(generated_models_dir, "*_batch_*.json")))
     assert batch_files, f"[ERROR] No generated batch JSON files found in {generated_models_dir}"
 
     # Load base flow config once (optional)
@@ -490,17 +492,3 @@ if __name__ == "__main__":
     else:
         main(args)
 
-"""
-TODO: 
-
-1. "QOFRSummary": {
-    "total_area": 101426.0,
-    "latency_cycles": 169,
-    "thruput_cycles": 64
-  },
-
-
-  Change the spelling
-
-2. Implemet it on the NERSC
-""" 
