@@ -24,3 +24,6 @@ util/processed_data.json filter=lfs diff=lfs merge=lfs -text
 plots/calculated_2layer_data.json filter=lfs diff=lfs merge=lfs -text
 plots/timing_calculated_2layer_data.json filter=lfs diff=lfs merge=lfs -text
 plots/timing_calculated_conv1d_data.json filter=lfs diff=lfs merge=lfs -text
+plots/wa-hls4ml_outputs.html filter=lfs diff=lfs merge=lfs -text
+plots/wa-hls4ml_search_explore.html filter=lfs diff=lfs merge=lfs -text
+plots/generate_plots.ipynb filter=lfs diff=lfs merge=lfs -text
