@@ -42,6 +42,8 @@ CATAPULT_ROOT = SITE["catapult_root"]
 NODE_USABLE_GB = float(SITE["node_usable_gb"])
 LICENSE_FILE = os.path.join(REPO, SITE["license_file"])
 CATALOG = os.path.join(HERE, "sweeps.tsv")
+TECH_STARTUP = {k: v for k, v in SITE.get("tech_startup", {}).items() if not k.startswith("_")}
+CATAPULT_LAUNCHER = os.path.join(REPO, SITE["catapult_launcher"])
 
 
 def venv():

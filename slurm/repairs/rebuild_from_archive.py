@@ -36,6 +36,7 @@ import tarfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 
+from slurm import site_config as site  # noqa: E402
 from slurm.tools.list_runs import ARCHIVE, run_groups  # noqa: E402
 from slurm.tools.run_status import is_good  # noqa: E402
 
@@ -192,7 +193,7 @@ def main():
     from util.catapult_dataflow_config import CatapultDataflowConfig
     spec = load_catalog(os.path.join(REPO, "slurm", "sweeps.tsv"))[group]
     base = CatapultDataflowConfig.load_json(FLOW_CFG).override(**spec.flow_overrides(rf))
-    shell = os.path.join(REPO, "Perlmutter_scripts", "catapult_shell.sh")
+    shell = site.CATAPULT_LAUNCHER
     flow = os.path.join(REPO, "util", "catapult_hls4ml_flow.tcl")
     lines = []
     for stem, kind, src in plan:

@@ -19,10 +19,10 @@ import subprocess
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, REPO)
-sys.path.insert(0, os.path.join(REPO, "slurm", "sweeplib"))
+if __package__ in (None, ""):  # run as a file: make the repo root importable
+    sys.path.insert(0, REPO)
 
-from sweep_spec import TECHS  # noqa: E402
+from slurm.sweeplib.sweep_spec import TECHS  # noqa: E402
 from util.catapult_dataflow_config import CatapultDataflowConfig  # noqa: E402
 
 BASE = "configs/catapult_flow/config_catapult_flow.json"

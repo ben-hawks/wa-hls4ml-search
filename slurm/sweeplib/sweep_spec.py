@@ -17,24 +17,24 @@ drives the unmodified generator.
 """
 
 import json
+import os
+import sys
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
+
+if __package__ in (None, ""):  # run as a file: make the repo root importable
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+from slurm import targets  # noqa: E402
 
 # Fixed order that gen_models._active_activations() filters — NOT alphabetical,
 # and NOT the ["relu", "sigmoid", "tanh"] order the LHS samplers use. Changing
 # it renumbers every stem.
 ACTIVATION_NAMES = ["relu", "tanh", "sigmoid", "softmax"]
 
-TECHS = {
-    "nangate45": {
-        "asiclibs": "nangate-45nm_beh",
-        "startup": "",
-    },
-    "gf22": {
-        "asiclibs": "GF22FDX_SC8T_104CPP_BASE_CSC24R_TT_0P90V_0P00V_0P00V_0P00V_25C_dc",
-        "startup": "/global/homes/g/gdg/research/projects/genesis/gf22nm-lib/libsetup.tcl",
-    },
-}
+# Flow-config keys each Catapult target fixes (its library and startup script).
+# The targets are in slurm/targets.json, the startup paths in slurm/site.json.
+TECHS = {name: targets.flow_overrides(name) for name in targets.names(backend="catapult")}
 
 
 @dataclass
@@ -77,6 +77,8 @@ class Spec:
 
     def flow_overrides(self, rf: int) -> dict:
         """The 3 keys that used to be baked into 8 separate flow-config files."""
+        if self.tech not in TECHS:
+            raise KeyError("%s: target %r is not a Catapult target" % (self.group, self.tech))
         return {"default_reuse_factor": int(rf), **TECHS[self.tech]}
 
 
@@ -101,8 +103,6 @@ def spec_from_json(path: str, group: Optional[str] = None, tech: str = "nangate4
     activations = [
         name for name, p in zip(ACTIVATION_NAMES, cfg["probs"]["activations"]) if p > 0
     ]
-
-    import os
 
     return Spec(
         group=group or os.path.basename(path)[len("config_") : -len(".json")],
@@ -181,3 +181,55 @@ def load_catalog(path: str) -> dict:
             row = dict(zip(header, (c.strip() for c in cells)))
             specs[row["group"]] = spec_from_row(row)
     return specs
+
+
+def main(argv=None):
+    """Shell access to one catalog row, for slurm/sweep.sh.
+
+        sweep_spec.py GROUP check          exit 1, naming the known groups, if GROUP is not one
+        sweep_spec.py GROUP summary        the row on one line
+        sweep_spec.py GROUP field NAME     one field (rf and candidates as the shell wants them)
+        sweep_spec.py GROUP gen-config OUT write the model-generator config JSON
+        sweep_spec.py GROUP flow-sets RF   the --flow-set arguments for one reuse factor
+    """
+    import argparse
+
+    ap = argparse.ArgumentParser(description=main.__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("group")
+    ap.add_argument("command", choices=["check", "summary", "field", "gen-config", "flow-sets"])
+    ap.add_argument("arg", nargs="?")
+    ap.add_argument("--catalog", default=os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sweeps.tsv"))
+    args = ap.parse_args(argv)
+    if args.command in ("field", "gen-config", "flow-sets") and args.arg is None:
+        ap.error("%s needs an argument" % args.command)
+
+    catalog = load_catalog(args.catalog)
+    if args.group not in catalog:
+        sys.exit("unknown group '%s'; known: %s" % (args.group, ", ".join(sorted(catalog))))
+    spec = catalog[args.group]
+
+    if args.command == "summary":
+        print("%s  tech=%s  input=%d-%d  layers=%s  bw=%s  acts=%s  rf=%s  mode=%s" % (
+            spec.group, spec.tech, spec.input_range[0], spec.input_range[1],
+            ",".join("%d-%d" % r for r in spec.layers),
+            ",".join(str(b) for b in spec.bitwidths),
+            ",".join(spec.activations),
+            ",".join(str(x) for x in spec.rf), spec.mode))
+    elif args.command == "field":
+        if args.arg == "rf":
+            print(",".join(str(x) for x in spec.rf))
+        elif args.arg == "candidates":
+            print(spec.candidates or "")
+        else:
+            print(getattr(spec, args.arg))
+    elif args.command == "gen-config":
+        with open(args.arg, "w") as f:
+            json.dump(spec.to_gen_model_config(), f, indent=4)
+    elif args.command == "flow-sets":
+        print(" ".join("--flow-set %s=%s" % kv for kv in spec.flow_overrides(int(args.arg)).items()))
+
+
+if __name__ == "__main__":
+    main()

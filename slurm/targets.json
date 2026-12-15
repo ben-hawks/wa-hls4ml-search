@@ -1,0 +1,21 @@
+{
+  "_doc": "Synthesis targets: what a design is built for, and which backend builds it. The 'tech' column of slurm/sweeps.tsv names one of these. Read through slurm/targets.py. Site-specific facts about a target (its archive folder, a library setup script) are in slurm/site.json, not here.",
+  "nangate45": {
+    "backend": "catapult",
+    "kind": "asic",
+    "description": "Nangate 45nm open cell library",
+    "flow": {"asiclibs": "nangate-45nm_beh"}
+  },
+  "gf22": {
+    "backend": "catapult",
+    "kind": "asic",
+    "description": "GlobalFoundries 22FDX",
+    "flow": {"asiclibs": "GF22FDX_SC8T_104CPP_BASE_CSC24R_TT_0P90V_0P00V_0P00V_0P00V_25C_dc"}
+  },
+  "xcu250": {
+    "backend": "vivado",
+    "kind": "fpga",
+    "description": "AMD Alveo U250, the part of the original Vivado/Vitis dataset",
+    "part": "xcu250-figd2104-2L-e"
+  }
+}

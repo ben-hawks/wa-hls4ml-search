@@ -196,7 +196,7 @@ def check_env():
         report("OK" if rc2 == 0 else "WARN", "GNU parallel",
                out.splitlines()[0] + ("" if rc2 == 0 else " (--memfree not accepted)"))
 
-    rc, out = run(["bash", os.path.join(REPO, "Perlmutter_scripts", "catapult_shell.sh"),
+    rc, out = run(["bash", site.CATAPULT_LAUNCHER,
                    "--dry-run", "--work-dir", REPO])
     report("OK" if rc == 0 else "FAIL", "launcher dry run",
            "ok" if rc == 0 else (out or "").strip().splitlines()[0][:120])

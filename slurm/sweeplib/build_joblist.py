@@ -28,16 +28,15 @@ import sys
 import tarfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, REPO)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if __package__ in (None, ""):  # run as a file: make the repo root importable
+    sys.path.insert(0, REPO)
 
-from sweep_spec import load_catalog  # noqa: E402
+from slurm import site_config as site  # noqa: E402
+from slurm.sweeplib.sweep_spec import load_catalog  # noqa: E402
 from util.catapult_dataflow_config import CatapultDataflowConfig  # noqa: E402
 
-SHELL_SCRIPT = os.path.join(REPO, "Perlmutter_scripts", "catapult_shell.sh")
+SHELL_SCRIPT = site.CATAPULT_LAUNCHER
 FLOW_TCL = os.path.join(REPO, "util", "catapult_hls4ml_flow.tcl")
-sys.path.insert(0, os.path.join(REPO, "slurm"))
-import site_config as site  # noqa: E402
 ARCHIVE_45NM = os.path.join(site.ARCHIVE, site.TECH_MAP["nangate45"])
 MODEL_JSON_RE = re.compile(r"^model(_\d+)?\.json$")
 

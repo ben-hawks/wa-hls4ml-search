@@ -23,9 +23,10 @@ import itertools
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if __package__ in (None, ""):  # run as a file: make the repo root importable
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from sweep_spec import Spec, dense_sizes, load_catalog, spec_from_json  # noqa: E402
+from slurm.sweeplib.sweep_spec import Spec, dense_sizes, load_catalog, spec_from_json  # noqa: E402
 
 
 def enumerate_designs(spec: Spec):

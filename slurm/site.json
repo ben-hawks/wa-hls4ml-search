@@ -7,6 +7,11 @@
     "nangate45": "nangate45",
     "gf22": "gf22fdx"
   },
+  "tech_startup": {
+    "_doc": "catalog tech -> Catapult startup script that loads its library (flow config key 'startup'); techs not listed need none",
+    "gf22": "/global/homes/g/gdg/research/projects/genesis/gf22nm-lib/libsetup.tcl"
+  },
+  "catapult_launcher": "Perlmutter_scripts/catapult_shell.sh",
   "venv": "/global/common/software/amsc011/public/venv_hls4ml/bin/activate",
   "catapult_root": "/global/common/software/amsc011/public/Siemens/Catapult",
   "license_file": "license_servers_perlmutter.json",

@@ -35,9 +35,10 @@ import math
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if __package__ in (None, ""):  # run as a file: make the repo root importable
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from sweep_spec import dense_sizes, load_catalog  # noqa: E402
+from slurm.sweeplib.sweep_spec import dense_sizes, load_catalog  # noqa: E402
 
 # The samplers' own activation order, which is NOT the cartesian generator's
 # mask order (relu, tanh, sigmoid). Both are load-bearing; neither may change.

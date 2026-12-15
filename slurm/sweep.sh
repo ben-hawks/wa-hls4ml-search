@@ -57,6 +57,7 @@ SITE="python3 ${REPO_DIR}/slurm/site_config.py"
 ARCHIVE_BASE=$($SITE get archive)
 BASE_FLOW_CFG="${REPO_DIR}/configs/catapult_flow/config_catapult_flow.json"
 VENV=$($SITE venv)
+CATAPULT_SHELL="${REPO_DIR}/$($SITE get catapult_launcher)"
 
 GROUP="${1:-}"
 [[ -n "$GROUP" && "$GROUP" != -* ]] || {
@@ -95,45 +96,18 @@ source "$VENV"
 cd "$REPO_DIR"
 
 # ── Resolve the catalog row ───────────────────────────────────────────────────
-read_field() {
-    python3 - "$1" <<'PYEOF'
-import os, sys
-sys.path.insert(0, os.path.join(os.environ["REPO_DIR"], "slurm", "sweeplib"))
-from sweep_spec import load_catalog
-spec = load_catalog(os.path.join(os.environ["REPO_DIR"], "slurm", "sweeps.tsv"))[os.environ["GROUP"]]
-field = sys.argv[1]
-if field == "rf":
-    print(",".join(str(x) for x in spec.rf))
-elif field == "candidates":
-    print(spec.candidates or "")
-elif field == "summary":
-    print("%s  tech=%s  input=%d-%d  layers=%s  bw=%s  acts=%s  rf=%s  mode=%s" % (
-        spec.group, spec.tech, spec.input_range[0], spec.input_range[1],
-        ",".join("%d-%d" % r for r in spec.layers),
-        ",".join(str(b) for b in spec.bitwidths),
-        ",".join(spec.activations),
-        ",".join(str(x) for x in spec.rf), spec.mode))
-else:
-    print(getattr(spec, field))
-PYEOF
-}
+SPEC="python3 -m slurm.sweeplib.sweep_spec"   # run from $REPO_DIR (cd above)
+read_field() { $SPEC "$GROUP" --catalog "$CATALOG" field "$1"; }
 export REPO_DIR GROUP
 
-python3 -c "
-import os, sys
-sys.path.insert(0, os.path.join('$REPO_DIR', 'slurm', 'sweeplib'))
-from sweep_spec import load_catalog
-c = load_catalog('$CATALOG')
-if '$GROUP' not in c:
-    sys.exit(\"unknown group '$GROUP'; known: \" + ', '.join(sorted(c)))
-"
+$SPEC "$GROUP" --catalog "$CATALOG" check
 
 MODE=$(read_field mode)
 TECH=$(read_field tech)
 [[ -n "$RF_LIST" ]] || RF_LIST=$(read_field rf)
 ROW_CANDIDATES=$(read_field candidates)
 
-echo "=== $(read_field summary)"
+echo "=== $($SPEC "$GROUP" --catalog "$CATALOG" summary)"
 if (( LIST_ONLY )); then exit 0; fi
 
 LM_LICENSE_FILE=$($SITE licenses)
@@ -188,7 +162,7 @@ if [[ "$MODE" != "cartesian" ]]; then
                 --layers "$(read_field n_layers)" --n "${N_LHS:-5000}" \
                 "${exclude_arg[@]}" --out "$CANDIDATES"
         else
-            python3 "${REPO_DIR}/slurm/sweeplib/candidates.py" \
+            python3 -m slurm.sweeplib.candidates \
                 --group "$GROUP" ${N_LHS:+--n-lhs "$N_LHS"} --out "$CANDIDATES"
         fi
     fi
@@ -208,26 +182,14 @@ for RF in ${RF_LIST//,/ }; do
         # and the archiving tools. Stage the model space next to it instead.
         mkdir -p "$BASE"
         GEN_CFG="${BASE}/.gen_model_config_pending.json"
-        python3 -c "
-import json, os, sys
-sys.path.insert(0, os.path.join('$REPO_DIR', 'slurm', 'sweeplib'))
-from sweep_spec import load_catalog
-spec = load_catalog('$CATALOG')['$GROUP']
-json.dump(spec.to_gen_model_config(), open('$GEN_CFG', 'w'), indent=4)
-"
-        FLOW_SETS=$(python3 -c "
-import os, sys
-sys.path.insert(0, os.path.join('$REPO_DIR', 'slurm', 'sweeplib'))
-from sweep_spec import load_catalog
-spec = load_catalog('$CATALOG')['$GROUP']
-print(' '.join('--flow-set %s=%s' % kv for kv in spec.flow_overrides($RF).items()))
-")
+        $SPEC "$GROUP" --catalog "$CATALOG" gen-config "$GEN_CFG"
+        FLOW_SETS=$($SPEC "$GROUP" --catalog "$CATALOG" flow-sets "$RF")
         python iter_manager_catapult.py \
             -o "$BASE" \
             --gen_model_config_json "$GEN_CFG" \
             --flow_config_json "$BASE_FLOW_CFG" \
             $FLOW_SETS \
-            --catapult_shell Perlmutter_scripts/catapult_shell.sh \
+            --catapult_shell "$CATAPULT_SHELL" \
             --flow_tcl util/catapult_hls4ml_flow.tcl \
             --cartesian \
             --prepare-only
@@ -246,7 +208,7 @@ print(' '.join('--flow-set %s=%s' % kv for kv in spec.flow_overrides($RF).items(
         mkdir -p "${RUN_DIR}/tarballs" "${RUN_DIR}/slurm_logs"
         JOBLIST="${RUN_DIR}/joblist.txt"
         echo "  Run dir: $RUN_DIR"
-        python3 "${REPO_DIR}/slurm/sweeplib/build_joblist.py" \
+        python3 -m slurm.sweeplib.build_joblist \
             --group "$GROUP" --candidates "$CANDIDATES" \
             --run-dir "$RUN_DIR" --rf "$RF" --flow-config "$BASE_FLOW_CFG"
     fi
