@@ -34,7 +34,7 @@ import tarfile
 
 REPO = os.path.dirname(os.path.abspath(__file__))
 
-from slurm import plan, site_config as site, targets  # noqa: E402
+from slurm import defaults_config as defaults, plan, site_config as site, targets  # noqa: E402
 from wa_search.backends import get_backend  # noqa: E402
 
 # The compiler's intermediate files: large, and not needed to read or rebuild a design.
@@ -214,6 +214,10 @@ def cmd_jobs(args):
     print("%d slot(s) per node (set by %s)" % (per_node, binds))
     print(plan.describe(layout, seats))
 
+    if not (args.write or args.submit):
+        print("plan only: nothing written or submitted (--write writes the job scripts, --submit also submits them)")
+        return
+
     jobs_dir = os.path.abspath(os.path.join(args.run_dir, "jobs"))
     os.makedirs(jobs_dir, exist_ok=True)
     setup = []
@@ -264,12 +268,12 @@ def create_parser():
     p.add_argument("models", nargs="+", help="batch JSON file(s), or folder(s) of .keras files")
     p.add_argument("--run-dir", required=True)
     p.add_argument("--target", default="agilex7", help="a target of slurm/targets.json built by altera")
-    p.add_argument("--rf", type=int, default=1, help="reuse factor of this run")
-    p.add_argument("--io-type", choices=["io_parallel", "io_stream"], default="io_parallel",
+    p.add_argument("--rf", type=int, default=defaults.get("altera", "reuse_factor"), help="reuse factor of this run")
+    p.add_argument("--io-type", choices=["io_parallel", "io_stream"], default=defaults.get("altera", "io_type"),
                    help="io_parallel (default) converts every dense design; in io_stream hls4ml 1.3.1 "
                         "refuses HGQ2 designs whose outputs need different widths per element")
     p.add_argument("--clock-period", type=float, default=5)
-    p.add_argument("--build-type", choices=["report", "fpga"], default="report",
+    p.add_argument("--build-type", choices=["report", "fpga"], default=defaults.get("altera", "build_type"),
                    help="report: HLS estimates only; fpga: full Quartus compile (one license each)")
     p.add_argument("--flow", choices=["oneapi", "ipgen"], default=None,
                    help="toolchain (default: WA_ALTERA_FLOW, else what the installed hls4ml offers)")
@@ -281,12 +285,16 @@ def create_parser():
 
     p = sub.add_parser("jobs", help="write (and with --submit, submit) the SLURM jobs of a run")
     p.add_argument("--run-dir", required=True)
-    p.add_argument("--cpus-per-design", type=float, required=True)
-    p.add_argument("--mem-per-design-gb", type=float, required=True)
+    p.add_argument("--cpus-per-design", type=float, default=defaults.get("altera", "cpus_per_design"),
+                   help="cores one design's build gets (starting point: slurm/defaults.json)")
+    p.add_argument("--mem-per-design-gb", type=float, default=defaults.get("altera", "mem_per_design_gb"),
+                   help="memory one design's build gets, in GB (starting point: slurm/defaults.json)")
     p.add_argument("--seats", type=int, default=None, help="Quartus seats to use (default: the license file's)")
     p.add_argument("--reserve-jobs", type=int, default=0, help="jobs to leave free under the site's job limit")
-    p.add_argument("--time", default=None, help="wall time per job (default: the site's limits.max_time)")
-    p.add_argument("--submit", action="store_true")
+    p.add_argument("--time", default=defaults.get("altera", "time"),
+                   help="wall time per job (starting point: slurm/defaults.json; the site's limits.max_time is the most)")
+    p.add_argument("--write", action="store_true", help="write the job scripts; without it only the plan is printed")
+    p.add_argument("--submit", action="store_true", help="write the job scripts and submit them")
     p.set_defaults(func=cmd_jobs)
     return ap
 

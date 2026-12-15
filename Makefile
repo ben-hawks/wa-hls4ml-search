@@ -1,12 +1,13 @@
 # Targets for the Catapult sweeps, grouped bottom-up: tool chain, one design,
-# one run, archive, whole dataset, planning. The same commands back the agent
-# skills in .claude/skills/ (run-catapult, check-runs, archive-run, dataset), so
-# a person running `make` and an agent get the same answer.
+# one run, archive, whole dataset, planning; then the Altera FPGA flow
+# (altera-*). The same commands back the agent skills in .claude/skills/
+# (run-catapult, check-runs, archive-run, dataset, run-altera), so a person
+# running `make` and an agent get the same answer.
 #
 # Read-only unless marked. Marked targets do nothing without their flag:
 #   PROBE=1   catapult-probe takes one license for a few seconds
-#   SUBMIT=1  design-synth, rerun-failed submit jobs (sweep always submits)
-#   APPLY=1   reparse, rebuild-archived, archive-index write; scratch-clean deletes
+#   SUBMIT=1  design-synth, rerun-failed, altera-jobs submit jobs (sweep always submits)
+#   APPLY=1   reparse, rebuild-archived, archive-index, altera-prepare write; scratch-clean deletes
 # archive copies into the shared archive; run archive-dry first.
 # scratch-clean is the only target that deletes, and only after archive-verify.
 
@@ -31,7 +32,8 @@ ACCOUNT  ?= $(shell $(SITE) get account)
 DRIVER_QOS  ?= $(shell $(DEFAULTS) sweep_driver qos)
 DRIVER_TIME ?= $(shell $(DEFAULTS) sweep_driver time)
 DRIVER_MEM  ?= $(shell $(DEFAULTS) sweep_driver mem)
-EXPRESS_QOS := $(shell $(SITE) get express_qos)
+# Read when check-jobs runs, so that a site without express QOS still parses this file.
+EXPRESS_QOS = $(shell $(SITE) get express_qos)
 GROUP    ?=
 RF       ?=
 QOS      ?=
@@ -51,6 +53,21 @@ ONCE     ?=
 DROP_BACKUPS ?=
 WORKERS  ?= 8
 LMUTIL   ?=
+# Altera flow (altera-*); unset values use slurm/defaults.json (altera).
+BUILD    ?=
+IO       ?=
+INIT     ?=
+CANDIDATES ?=
+CPUS     ?=
+SEATS    ?=
+RESERVE  ?=
+ALTERA_RF = $(if $(RF),$(RF),$(shell $(DEFAULTS) altera reuse_factor))
+ALTERA_BUILD = $(if $(BUILD),$(BUILD),$(shell $(DEFAULTS) altera build_type))
+ALTERA_GEN_OPTS = --group $(GROUP) --out $(RUN)/models $(if $(CANDIDATES),--candidates $(CANDIDATES)) $(if $(INIT),--weight-init $(INIT))
+ALTERA_PREP_OPTS = --run-dir $(RUN) --rf $(ALTERA_RF) --build-type $(ALTERA_BUILD) $(if $(IO),--io-type $(IO))
+ALTERA_JOB_OPTS = --run-dir $(RUN) $(if $(CPUS),--cpus-per-design $(CPUS)) $(if $(MEM),--mem-per-design-gb $(MEM)) \
+                  $(if $(SEATS),--seats $(SEATS)) $(if $(RESERVE),--reserve-jobs $(RESERVE)) $(if $(TIME),--time $(TIME))
+TF_NOISE = -e '^I0000' -e '^WARNING: All log' -e oneDNN -e '^ *$$'
 PROBE_DIR = $(SCRATCH)/catapult_probe
 SWEEP_OPTS = $(if $(RF),--rf $(RF)) $(if $(QOS),--qos $(QOS)) $(if $(TIME),--time $(TIME)) \
              $(if $(NODES),--nodes $(NODES)) $(if $(PARALLELISM),--parallelism $(PARALLELISM)) \
@@ -61,18 +78,20 @@ JOB_OPTS = $(if $(QOS),--qos $(QOS)) $(if $(TIME),--time $(TIME)) $(if $(MEM),--
 LICENSES = $$($(SITE) licenses)
 # The venv prints a harmless distutils-precedence.pth traceback on each python3 call.
 VENV_NOISE = -e distutils -e add_shim -e 'site.py' -e 'exec(line)' -e 'File "<string>"' -e '^ *Traceback' -e 'Remainder of file' -e '^ *$$'
+comma := ,
 need_run  = @test -n "$(RUN)" || { echo 'usage: make $@ RUN=<scratch run_dir>$(1)'; exit 2; }
 
 .PHONY: help env-check license-check catapult-probe \
         design-show design-synth \
         check-jobs check-list check-run sweep-watch why-failed reparse rebuild-archived rerun-failed sweep-check sweep \
         archive-dry archive archive-verify scratch-clean archive-index \
-        dataset-summary provenance-diff design-cost sweep-estimate
+        dataset-summary provenance-diff design-cost sweep-estimate \
+        altera-env-check altera-prepare altera-jobs altera-status
 
 # help: each target's '## target | args | description' line,
 # grouped by the agent skill that uses it (.claude/skills/README.md).
 help:
-	@echo 'Catapult sweeps on Perlmutter. Usage: make <target> [ARG=value ...]'
+	@echo 'Catapult sweeps on Perlmutter and the Altera flow (WA_SITE=aces). Usage: make <target> [ARG=value ...]'
 	@echo 'Targets only read or show a plan, unless you add the setting their line names'
 	@echo '(PROBE=1, SUBMIT=1, APPLY=1). Only sweep and archive act every time.'
 	@awk -F' [|] ' '/^## [a-z-]+ [|]/ { sub(/^## /, "", $$1); \
@@ -80,7 +99,8 @@ help:
 	  END { n = split("run-catapult:tool chain, sweeps, repairs:env-check license-check catapult-probe sweep-estimate sweep-check sweep reparse rebuild-archived rerun-failed design-synth;" \
 	                  "check-runs:status and failures:check-jobs check-list check-run sweep-watch why-failed design-show;" \
 	                  "archive-run:archive and scratch:archive-dry archive archive-verify scratch-clean archive-index;" \
-	                  "dataset:the archived dataset:dataset-summary provenance-diff design-cost", grp, ";"); \
+	                  "dataset:the archived dataset:dataset-summary provenance-diff design-cost;" \
+	                  "run-altera:Altera FPGA flow (export WA_SITE=aces):altera-env-check altera-prepare altera-jobs altera-status", grp, ";"); \
 	    for (i = 1; i <= n; i++) { split(grp[i], f, ":"); printf "\n%s: %s\n", f[1], f[2]; \
 	      m = split(f[3], t, " "); for (k = 1; k <= m; k++) print (t[k] in row ? row[t[k]] : "  " t[k] "  (no help line)") } }' $(MAKEFILE_LIST)
 	@echo
@@ -90,6 +110,7 @@ help:
 	@echo 'archive-dry, archive, archive-verify, scratch-clean take TECH=nangate45|gf22fdx (default: where the run is archived, else its catalog group)'
 	@echo 'scratch-clean takes DROP_BACKUPS=1 (with APPLY=1, also deletes scratch-only *_stale_* backups)'
 	@echo 'RUN= is a scratch run folder; check-run and design-show also take a run name, rebuild-archived only a name.'
+	@echo 'altera-prepare: RF= BUILD=report|fpga IO= CANDIDATES= INIT=glorot|full_range; altera-jobs: CPUS= MEM=<GB> SEATS= RESERVE= TIME='
 	@echo 'More: .claude/skills/README.md; one printable page: .claude/skills/cheatsheet.txt'
 
 # --- Tool chain: does Catapult work here? ---
@@ -242,3 +263,32 @@ design-cost:
 sweep-estimate:
 	@test -n "$(GROUP)" || { echo 'usage: make sweep-estimate GROUP=<group from slurm/sweeps.tsv> [RF=1,4]'; exit 2; }
 	@$(NERSC_PY) -m slurm.tools.sweep_estimate $(GROUP) $(if $(RF),--rf $(RF)) $(if $(NODES),--nodes $(NODES))
+
+# --- Altera FPGA flow (hls4ml oneAPI backend; export WA_SITE=aces). See ALTERA.md ---
+
+## altera-env-check | [BUILD=fpga] | Check site file, venv, hls4ml flow, compiler, GNU parallel; BUILD=fpga also Quartus and seats
+altera-env-check:
+	@$(PYTHON) -m slurm.tools.altera_env --build-type $(ALTERA_BUILD)
+
+## altera-prepare | GROUP= RUN= [RF= BUILD= APPLY=1] | Says what a run would hold. APPLY=1 writes its HGQ2 models and hls4ml projects into RUN
+altera-prepare:
+	@test -n "$(GROUP)" -a -n "$(RUN)" || { echo 'usage: make altera-prepare GROUP=<group from slurm/sweeps.tsv> RUN=<new run dir> [RF=N] [BUILD=report|fpga] [IO=] [CANDIDATES=file] [INIT=glorot|full_range] [APPLY=1]'; exit 2; }
+	@if [ -z "$(APPLY)" ]; then \
+	  $(PYTHON) gen_models_hgq2.py $(ALTERA_GEN_OPTS) --dry-run && \
+	  echo "then one hls4ml project per design in $(RUN)/build: rf $(ALTERA_RF), build type $(ALTERA_BUILD)$(if $(IO),$(comma) $(IO))" && \
+	  echo "(plan; APPLY=1 writes them. No tool, license or job is used either way)"; \
+	else \
+	  set -o pipefail; source "$$($(SITE) venv)" && export TF_CPP_MIN_LOG_LEVEL=3 KERAS_BACKEND=tensorflow && \
+	  python gen_models_hgq2.py $(ALTERA_GEN_OPTS) 2>&1 | { grep -v $(TF_NOISE) || true; } && \
+	  python iter_manager_altera.py prepare $(RUN)/models $(ALTERA_PREP_OPTS) 2>&1 | { grep -E '^prepared|could not be converted|^[A-Za-z.]*Error' || true; }; \
+	fi
+
+## altera-jobs | RUN= [CPUS= MEM= SEATS= SUBMIT=1] | Plans the SLURM jobs of a run within the site's limits and license seats. SUBMIT=1 submits them
+altera-jobs:
+	$(call need_run, [CPUS=N] [MEM=<GB per design>] [SEATS=N] [RESERVE=N] [TIME=] [SUBMIT=1])
+	@$(PYTHON) iter_manager_altera.py jobs $(ALTERA_JOB_OPTS) $(if $(SUBMIT),--submit)
+
+## altera-status | RUN= [DETAILS=1 STEM=] | Good, no-QoR, started and waiting designs of a run. STEM= shows one design with target and built bit widths
+altera-status:
+	$(call need_run, [DETAILS=1] [STEM=<stem>])
+	@$(PYTHON) -m slurm.tools.altera_status $(RUN) $(if $(DETAILS),--details) $(if $(STEM),--stem $(STEM))

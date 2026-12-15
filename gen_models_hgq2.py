@@ -38,6 +38,7 @@ REPO = os.path.dirname(os.path.abspath(__file__))
 if __package__ in (None, ""):
     sys.path.insert(0, REPO)
 
+from slurm import defaults_config as defaults  # noqa: E402
 from slurm.sweeplib.enumerate_space import enumerate_designs  # noqa: E402
 from slurm.sweeplib.sweep_spec import load_catalog  # noqa: E402
 
@@ -124,8 +125,9 @@ def main(argv=None):
     ap.add_argument("--out", required=True, help="folder for <stem>.keras and designs.json")
     ap.add_argument("--start", type=int, default=0, help="first design to write (position in the listing)")
     ap.add_argument("--end", type=int, default=None, help="one past the last design to write")
-    ap.add_argument("--weight-init", choices=WEIGHT_INITS, default="glorot")
+    ap.add_argument("--weight-init", choices=WEIGHT_INITS, default=defaults.get("altera", "weight_init"))
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--dry-run", action="store_true", help="say what would be written; needs no Keras")
     args = ap.parse_args(argv)
 
     specs = load_catalog(args.catalog)
@@ -134,6 +136,16 @@ def main(argv=None):
     spec = specs[args.group]
     designs = list(read_candidates(args.candidates) if args.candidates else enumerate_designs(spec))
     chosen = designs[args.start:args.end]
+    if args.dry_run:
+        layers = sorted({len(d[2]) for d in chosen})
+        print("%d design(s) of group %s%s: %s layer(s), bitwidths %s, activations %s"
+              % (len(chosen), args.group, " from " + os.path.basename(args.candidates) if args.candidates else "",
+                 "/".join(str(n) for n in layers), ",".join(str(b) for b in sorted({d[3] for d in chosen})),
+                 ",".join(sorted({a for d in chosen for a in d[4]}))))
+        print("weights: %s, seed %d; integer bits: weights %d, activations %d"
+              % (args.weight_init, args.seed, spec.weight_int_width, spec.activ_int_width))
+        print("would write %d <stem>.keras file(s) and designs.json to %s" % (len(chosen), args.out))
+        return
 
     os.environ.setdefault("KERAS_BACKEND", "tensorflow")
     import hgq

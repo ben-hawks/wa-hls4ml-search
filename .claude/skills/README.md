@@ -1,7 +1,7 @@
 # Skills and make targets
 
-The Catapult sweeps on Perlmutter run through `make` targets in the repo root
-(`make help` lists them). The skills in this folder tell an agent (Claude Code)
+The Catapult sweeps on Perlmutter, and the Altera FPGA flow on ACES, run through
+`make` targets in the repo root (`make help` lists them). The skills in this folder tell an agent (Claude Code)
 which target answers a question and which steps need a person's yes first. They
 add no commands of their own, so a person and an agent get the same answer.
 
@@ -11,6 +11,7 @@ add no commands of their own, so a person and an agent get the same answer.
 | [`check-runs`](check-runs/SKILL.md) | see how jobs and runs are doing, what failed and why | 6 |
 | [`archive-run`](archive-run/SKILL.md) | copy a run to the shared archive, verify it, free scratch | 5 |
 | [`dataset`](dataset/SKILL.md) | count the archived dataset and check its docs | 2 |
+| [`run-altera`](run-altera/SKILL.md) | check the Altera tool chain, prepare a run, plan and submit its jobs, read results (`export WA_SITE=aces`) | 4 |
 
 Two general skills, `perlmutter` and `slurm`, come from the genesis-skills
 repository and are installed in `~/.claude/skills/`.
@@ -92,27 +93,43 @@ log of each tool says when and what was fixed.
 | `dataset-summary` | reports and good designs per run and tech | yes |
 | `provenance-diff` | where `PROVENANCE.md` disagrees with the archive | yes |
 
+### run-altera
+
+| Target | What it does | Tested |
+|---|---|---|
+| `altera-env-check` | checks site file, venv, hls4ml flow, HGQ2, compiler, cmake, GNU parallel; `BUILD=fpga` also Quartus and seats | off-cluster only (reports what is missing) |
+| `altera-prepare` | says what a run would hold; `APPLY=1` writes its HGQ2 models and hls4ml projects | yes, `APPLY=1` (hls4ml 1.3.1, no tools needed) |
+| `altera-jobs` | plans a run's SLURM jobs within the job limit and license seats; `SUBMIT=1` submits them | plan only; job scripts never run on SLURM |
+| `altera-status` | good, no-QoR, started and waiting designs; `STEM=` one design with target and built bit widths | on runs built with a stand-in compiler |
+
+Nothing in this skill has run against the real compiler, Quartus or ACES.
+
 ## Which Python
 
-- **System `python3`**: check-runs, archive-run, dataset, `site_config.py` and `defaults_config.py`. No venv needed.
+- **System `python3`**: check-runs, archive-run, dataset, `site_config.py` and `defaults_config.py`,
+  and the plans of run-altera (`altera-env-check`, `altera-prepare` without `APPLY=1`, `altera-jobs`, `altera-status`). No venv needed.
 - **NERSC Python**: `reparse`, `sweep-estimate`.
 - **DSE venv** (`venv` in `site.json`, `WA_HLS4ML_VENV` overrides; from
   `requirements/venv.txt`): `sweep`, `sweep-check`, `rerun-failed`, `design-synth`.
   It builds the models and job lists.
+
+- **Altera venv** (`venv` in `slurm/sites/aces.json`; from `requirements/altera-hgq2.txt`):
+  `altera-prepare APPLY=1` and the jobs `altera-jobs` submits.
 
 Catapult uses its own venv, `~/ccs_venv`, and finds it by itself. It cannot
 replace the DSE venv.
 
 ## Site facts and defaults
 
-`slurm/site.json`: account, archive path and tech folders, DSE venv, Catapult
+`slurm/site.json` (Perlmutter; `WA_SITE=<name>` selects `slurm/sites/<name>.json`
+instead, e.g. `aces`): account, archive path and tech folders, DSE venv, Catapult
 install tree, license file name, usable node memory, express QOS names, scratch
 purge age. `slurm/site_config.py` reads it (`get KEY`, `venv`, `licenses`,
 `seats`, `techs`, `archive-dir TECH`, `tech RUN_DIR`). It holds no policy.
 
 `slurm/defaults.json`: starting points for QOS, time, memory, slots and retry
 rounds (sweep, sweep driver, rerun-failed, design-synth, orchestrate, the
-legacy job array) and the Catapult version and product, read by
+legacy job array, and the Altera flow) and the Catapult version and product, read by
 `slurm/defaults_config.py` (`SECTION KEY`, `catapult-ver`, `catapult-product`).
 No script picks a value from the situation; choose per run from `check-jobs`,
 `sweep-estimate`, `design-show` and the seat count.

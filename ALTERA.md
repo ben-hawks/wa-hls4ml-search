@@ -28,18 +28,26 @@ Altera data is generated from HGQ2 models: `pip install -r requirements/altera-h
 
 ## Steps
 
+The flow runs through `make` targets with the same gates as the Catapult ones:
+a target prints a plan, and writes or submits only with `APPLY=1` or
+`SUBMIT=1`. The `run-altera` skill (`.claude/skills/run-altera/SKILL.md`) gives
+an agent the same steps and gates.
+
 ```bash
 export WA_SITE=aces          # slurm/sites/aces.json: account, paths, node and job limits
 
-# 1. Generate the HGQ2 models of a catalog row (or of a candidates file).
-python gen_models_hgq2.py --group demo_1l_20 --out MODELS
-
-# 2. Write the hls4ml projects (login node or a small job; no tools needed).
-python iter_manager_altera.py prepare MODELS --run-dir RUN --rf 4 --build-type report
-
-# 3. Lay the designs out as SLURM jobs and look at the plan; add --submit to send them.
-python iter_manager_altera.py jobs --run-dir RUN --cpus-per-design 4 --mem-per-design-gb 32
+make altera-env-check                                  # site, venv, compiler, GNU parallel
+make altera-prepare GROUP=demo_1l_20 RUN=$SCRATCH/altera_demo RF=4            # the plan
+make altera-prepare GROUP=demo_1l_20 RUN=$SCRATCH/altera_demo RF=4 APPLY=1    # writes models and projects
+make altera-jobs    RUN=$SCRATCH/altera_demo CPUS=4 MEM=32                    # the job plan
+make altera-jobs    RUN=$SCRATCH/altera_demo CPUS=4 MEM=32 SUBMIT=1           # submits
+make altera-status  RUN=$SCRATCH/altera_demo
+make altera-status  RUN=$SCRATCH/altera_demo STEM=dense_1l_7                  # one design
 ```
+
+Unset settings start from `slurm/defaults.json` (section `altera`). Behind the
+targets are `gen_models_hgq2.py` (models), `iter_manager_altera.py`
+(`prepare`, `run-one`, `jobs`) and `slurm/tools/altera_env.py`, `altera_status.py`.
 
 `gen_models_hgq2.py` writes `<stem>.keras` per design and a `designs.json`
 manifest. Stems and designs are those of `gen_models.py --cartesian` for the

@@ -38,9 +38,19 @@ DATASET
   dataset-summary  [TECH= FAST=1]          reports and good designs per run and tech        D
   provenance-diff  [FAST=1]                where PROVENANCE.md disagrees with the archive   D
   archive-index    [APPLY=1]               runs missing in archive README; APPLY=1 adds     A
+ALTERA (export WA_SITE=aces; see ALTERA.md)
+  altera-env-check [BUILD=fpga]            site, venv, hls4ml flow, compiler, parallel;     L
+                                           BUILD=fpga: Quartus and license seats
+  altera-prepare   GROUP= RUN= [APPLY=1]   what a run would hold; APPLY=1 writes HGQ2       L
+                   [RF= BUILD= CANDIDATES= models + hls4ml projects (no tool, no license)
+                    INIT= IO=]
+  altera-jobs      RUN= [SUBMIT=1]         job plan within job limit and seats;             L
+                   [CPUS= MEM= SEATS=      SUBMIT=1 submits
+                    RESERVE= TIME=]
+  altera-status    RUN= [DETAILS=1 STEM=]  good/no QoR/started/waiting; STEM= one design    L
 ----------------------------------------------------------------------------------------------
 
-SKILLS    R run-catapult   C check-runs   A archive-run   D dataset
+SKILLS    R run-catapult   C check-runs   A archive-run   D dataset   L run-altera
           .claude/skills/<skill>/SKILL.md      overview: .claude/skills/README.md
           general: perlmutter, slurm  (~/.claude/skills/)
 
@@ -58,6 +68,8 @@ SETTINGS
 
 COMMON ORDERS (a guide for people; gates are in the skills)
   new sweep  env-check > sweep-estimate > sweep-check > sweep > check-run > archive-verify
+  altera     altera-env-check > altera-prepare [APPLY=1] > altera-jobs [SUBMIT=1]
+             > altera-status
   repair     why-failed > reparse [APPLY=1] > rerun-failed [SUBMIT=1]
              > check-run > archive-dry > archive > archive-verify
   free disk  check-jobs > archive-verify (VERIFIED) > scratch-clean > scratch-clean APPLY=1

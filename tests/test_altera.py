@@ -93,9 +93,16 @@ def _jobs(run, *args):
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
 
 
+def test_jobs_only_plan_unless_asked_to_write(tmp_path):
+    run = _run_dir(tmp_path, 30, "report")
+    p = _jobs(run)                                   # cores and memory per design from slurm/defaults.json
+    assert p.returncode == 0 and "plan only" in p.stdout, p.stdout
+    assert not (run / "jobs").exists()
+
+
 def test_jobs_fill_every_seat_within_the_job_limit(tmp_path):
     run = _run_dir(tmp_path, 2000, "fpga")
-    p = _jobs(run, "--cpus-per-design", "8", "--mem-per-design-gb", "64", "--seats", "500")
+    p = _jobs(run, "--cpus-per-design", "8", "--mem-per-design-gb", "64", "--seats", "500", "--write")
     assert p.returncode == 0, p.stdout
     scripts = sorted((run / "jobs").glob("*.sh"))
     assert len(scripts) <= 40                       # ACES: 40 running jobs
@@ -116,6 +123,30 @@ def test_full_compile_without_seats_is_refused(tmp_path):
 
 def test_report_builds_need_no_seats(tmp_path):
     run = _run_dir(tmp_path, 30, "report")
-    p = _jobs(run, "--cpus-per-design", "4", "--mem-per-design-gb", "32")
+    p = _jobs(run, "--cpus-per-design", "4", "--mem-per-design-gb", "32", "--write")
     assert p.returncode == 0, p.stdout
     assert "LM_LICENSE_FILE" not in "".join(s.read_text() for s in (run / "jobs").glob("*.sh"))
+
+
+def test_status_counts_each_state(tmp_path):
+    from slurm.tools import altera_status
+
+    run = _run_dir(tmp_path, 4, "report")
+    (run / "reports").mkdir()
+    (run / "reports" / "dense_1l_0.json").write_text(json.dumps({"good": True}))
+    (run / "reports" / "dense_1l_1.json").write_text(json.dumps({"good": False}))
+    (run / "build" / "dense_1l_2" / "build").mkdir(parents=True)
+    (run / "prepare_failed.tsv").write_text("dense_1l_9\tNotImplementedError: nope\n")
+    states, info = altera_status.classify(str(run))
+    assert {k: len(v) for k, v in states.items()} == {"good": 1, "no QoR": 1, "started": 1, "waiting": 1}
+    assert info == {"build_type": "report"}
+    assert altera_status.prepare_failures(str(run)) == [["dense_1l_9", "NotImplementedError: nope"]]
+    assert altera_status.main([str(run), "--details"]) == 0
+
+
+def test_generator_dry_run_needs_no_keras(tmp_path, capsys):
+    import gen_models_hgq2
+
+    gen_models_hgq2.main(["--group", "demo_1l_20", "--out", str(tmp_path / "m"), "--dry-run"])
+    assert "20 design(s) of group demo_1l_20" in capsys.readouterr().out
+    assert not (tmp_path / "m").exists()

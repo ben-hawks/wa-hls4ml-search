@@ -38,6 +38,16 @@
     "version": "2026.1_1",
     "product": "ultra"
   },
+  "altera": {
+    "_doc": "Altera flow (iter_manager_altera.py; make altera-*): --rf --build-type --io-type --weight-init for altera-prepare, --cpus-per-design --mem-per-design-gb --time for altera-jobs. cpus and memory per design are placeholders until a Quartus compile has been measured on the site; choose them from altera-status and sacct of a first small run.",
+    "reuse_factor": 1,
+    "build_type": "report",
+    "io_type": "io_parallel",
+    "weight_init": "glorot",
+    "cpus_per_design": 4,
+    "mem_per_design_gb": 32,
+    "time": "1-00:00:00"
+  },
   "job_array": {
     "_doc": "legacy job-array path (slurm/cli.py --slurm-*, used by iter_manager_catapult.py --slurm)",
     "time": "02:00:00",
