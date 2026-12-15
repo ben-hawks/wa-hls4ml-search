@@ -246,6 +246,7 @@ catapult_native/
 # License server config (user-specific)
 license_servers.json
 license_servers_perlmutter.json
+license_servers_aces.json
 
 # workspace
 /workspace*/*

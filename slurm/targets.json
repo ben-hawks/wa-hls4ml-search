@@ -12,6 +12,12 @@
     "description": "GlobalFoundries 22FDX",
     "flow": {"asiclibs": "GF22FDX_SC8T_104CPP_BASE_CSC24R_TT_0P90V_0P00V_0P00V_0P00V_25C_dc"}
   },
+  "agilex7": {
+    "backend": "altera",
+    "kind": "fpga",
+    "description": "Altera Agilex 7, through hls4ml's oneAPI / Altera backend",
+    "part": "Agilex7"
+  },
   "xcu250": {
     "backend": "vivado",
     "kind": "fpga",

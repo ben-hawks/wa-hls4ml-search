@@ -1,0 +1,7 @@
+{
+  "_comment": "Template: copy to license_servers_aces.json (gitignored) and fill in the Quartus Prime Pro license server once it is installed on ACES.",
+  "_doc": "`licenses` is the number of seats; `iter_manager_altera.py jobs` never plans more full Quartus compiles at once than the seats listed here. Build type `report` holds no seat.",
+  "servers": [
+    {"host": "license-server.example.edu", "port": 1800, "licenses": 500}
+  ]
+}

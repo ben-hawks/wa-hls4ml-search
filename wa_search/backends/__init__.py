@@ -7,6 +7,7 @@ method needs it, so get_backend() itself is cheap and works in any python3.
 import importlib
 
 _BACKENDS = {
+    "altera": ("wa_search.backends.altera", "AlteraBackend"),
     "catapult": ("wa_search.backends.catapult", "CatapultBackend"),
     "vivado": ("wa_search.backends.vivado", "VivadoBackend"),
 }

@@ -1,0 +1,8 @@
+# Altera flow with HGQ2 models (Python 3.11, Keras 3).
+hls4ml==1.3.1
+hgq2==0.2.0
+# hgq2 0.2.0 imports a Keras internal that 3.16 removed
+keras>=3.10,<3.16
+tensorflow>=2.16
+scipy
+pyyaml

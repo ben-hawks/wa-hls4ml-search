@@ -47,12 +47,12 @@ ARCHIVE = SITE["archive"]
 TECH_MAP = {k: v for k, v in SITE["archive_tech_dirs"].items() if not k.startswith("_")}
 TECH_DIRS = tuple(TECH_MAP.values())
 ACCOUNT = SITE["account"]
-CATAPULT_ROOT = SITE["catapult_root"]
+CATAPULT_ROOT = SITE.get("catapult_root", "")      # sites without Catapult leave it out
 NODE_USABLE_GB = float(SITE["node_usable_gb"])
 LICENSE_FILE = os.path.join(REPO, SITE["license_file"])
 CATALOG = os.path.join(HERE, "sweeps.tsv")
 TECH_STARTUP = {k: v for k, v in SITE.get("tech_startup", {}).items() if not k.startswith("_")}
-CATAPULT_LAUNCHER = os.path.join(REPO, SITE["catapult_launcher"])
+CATAPULT_LAUNCHER = os.path.join(REPO, SITE["catapult_launcher"]) if SITE.get("catapult_launcher") else ""
 # Scheduler and node limits the job planner (slurm/plan.py) packs within; a
 # limit a site does not list is not applied.
 LIMITS = {k: v for k, v in SITE.get("limits", {}).items() if not k.startswith("_")}

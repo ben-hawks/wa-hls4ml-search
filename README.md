@@ -32,6 +32,7 @@ run through `make` targets and archived to
 | `gen_models.py` | Generates the Keras/QKeras models to synthesise |
 | `iter_manager_v2.py`, `run_search_iteration.py` | Vivado/Vitis flow: hls4ml conversion and synthesis of model batches |
 | `iter_manager_catapult.py`, `catapult_report.py`, `util/catapult_*` | Catapult flow |
+| `iter_manager_altera.py` | Altera FPGA flow through hls4ml's oneAPI backend, on ACES; see [ALTERA.md](ALTERA.md) |
 | `wa_search/backends/` | One class per synthesis tool behind a common interface (`prepare`, `run`, `parse_report`, `is_good`, `normalize`); a new tool is a new class here plus an entry in `slurm/targets.json` |
 | `wa_search/report.py` | The report shape every backend's results map to |
 | `slurm/` | Sweep catalog, targets, site facts, job planner, status and archive tools |

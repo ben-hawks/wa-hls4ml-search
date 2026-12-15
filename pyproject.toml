@@ -19,6 +19,7 @@ py-modules = [
     "catapult_report",
     "compute_coverage_metrics",
     "gen_models",
+    "iter_manager_altera",
     "iter_manager_catapult",
     "iter_manager_v2",
     "run_search_iteration",
@@ -33,6 +34,10 @@ slurm = ["*.json", "*.tsv", "sites/*.json", "tests/*.tsv"]
 [tool.setuptools.dynamic.optional-dependencies]
 # TensorFlow 2.11 + QKeras + hls4ml 0.8.1: the Vivado and Catapult datasets' stack.
 qkeras = { file = ["requirements.venv.txt"] }
+# hls4ml 1.3.1 (oneAPI backend) for Altera FPGAs: with the dataset's QKeras
+# models, or with HGQ2 models on Keras 3. The two cannot share a venv.
+altera = { file = ["requirements.altera.txt"] }
+altera-hgq2 = { file = ["requirements.altera-hgq2.txt"] }
 test = { file = ["requirements.test.txt"] }
 
 [tool.pytest.ini_options]

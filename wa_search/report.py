@@ -17,8 +17,9 @@ next to it: nothing here replaces the raw files.
 
 Values a tool does not report are None; a resource stage a tool did not run is
 {}. Resource names are the tool's own vocabulary, lower-cased (lut, ff, dsp,
-bram, uram for AMD parts; area for ASIC flows), because an ALM and a LUT are
-not the same thing and must not share a column.
+bram, uram for AMD parts; alm, alut, reg, dsp, ram, mlab for Altera parts; area
+for ASIC flows), because an ALM and a LUT are not the same thing and must not
+share a column. Altera reports also carry "fmax" (as Quartus reports it) under resources.rtl.
 
 Standard library only, so the status tools can import it with any python3.
 """
@@ -65,7 +66,30 @@ def is_good_vivado(raw):
     return isinstance(c, dict) and all(_num(c.get(k)) is not None for k in VIVADO_REQUIRED)
 
 
-_IS_GOOD = {"catapult": is_good_catapult, "vivado": is_good_vivado}
+def _altera_stage(raw):
+    """The build an Altera report describes: the full compile if there is one."""
+    if not isinstance(raw, dict):
+        return {}
+    for build_type in ("fpga", "report"):
+        if isinstance(raw.get(build_type), dict):
+            return raw[build_type]
+    return {}
+
+
+def is_good_altera(raw):
+    """HLS finished: its resource totals are there. A design built to 'fpga'
+    also needs the Quartus fit results."""
+    stage = _altera_stage(raw)
+    total = (stage.get("HLS") or {}).get("total") or {}
+    if not all(_num(total.get(k)) is not None for k in ("alut", "reg")):
+        return False
+    if isinstance(raw.get("fpga"), dict):
+        quartus = stage.get("Quartus") or {}
+        return _num(quartus.get("alm")) is not None and _num(quartus.get("fmax")) is not None
+    return True
+
+
+_IS_GOOD = {"catapult": is_good_catapult, "vivado": is_good_vivado, "altera": is_good_altera}
 
 
 def is_good(raw, backend):
@@ -124,7 +148,27 @@ def normalize_vivado(raw, target=None):
     return out
 
 
-_NORMALIZE = {"catapult": normalize_catapult, "vivado": normalize_vivado}
+def normalize_altera(raw, target=None):
+    out = _empty("altera", target, is_good_altera(raw))
+    stage = _altera_stage(raw)
+    loop = stage.get("Loop") or {}
+    lat = out["latency"]
+    lat["cycles_min"] = lat["cycles_max"] = _num(loop.get("worstLatency"))
+    lat["interval_min"] = lat["interval_max"] = _num(loop.get("worstII"))
+    total = (stage.get("HLS") or {}).get("total") or {}
+    if total:
+        out["resources"]["hls"] = {k: _num(total.get(k)) for k in ("alut", "reg", "dsp", "ram", "mlab")}
+    quartus = stage.get("Quartus") or {}
+    if quartus:
+        rtl = {k: _num(quartus.get(k)) for k in ("alm", "alut", "reg", "dsp", "ram", "mlab")}
+        rtl["fmax"] = _num(quartus.get("fmax"))
+        out["resources"]["rtl"] = rtl
+        if rtl["fmax"]:
+            lat["clock_estimated_ns"] = round(1000.0 / rtl["fmax"], 4)   # fmax is in MHz
+    return out
+
+
+_NORMALIZE = {"catapult": normalize_catapult, "vivado": normalize_vivado, "altera": normalize_altera}
 
 
 def normalize(raw, backend, target=None):

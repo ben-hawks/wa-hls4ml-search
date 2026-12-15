@@ -35,6 +35,8 @@ A site file holds the same keys; `limits` is what `plan.py` packs within:
 
 A limit a site does not list is not applied.
 
+`sites/aces.json` is the Texas A&M ACES site used by the Altera flow ([ALTERA.md](../ALTERA.md)).
+
 ### Catapult ASIC sweeps
 
 Catapult HLS synthesis is driven via **GNU parallel** (not SLURM job arrays). A sweep spawns

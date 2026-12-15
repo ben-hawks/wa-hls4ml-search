@@ -1,0 +1,8 @@
+# Altera flow with the dataset's QKeras models (Python 3.10).
+# hls4ml 1.3.1 is the latest release; its Altera flow is the 'oneAPI' backend.
+hls4ml[qkeras]==1.3.1
+tensorflow==2.14.1
+qkeras==0.9.0
+numpy==1.26.4
+scipy==1.12.0
+pyyaml

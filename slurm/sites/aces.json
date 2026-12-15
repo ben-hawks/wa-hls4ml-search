@@ -1,0 +1,22 @@
+{
+  "_doc": "Facts about ACES (Texas A&M HPRC), project p.cis250242.000. Selected with WA_SITE=aces; read through slurm/site_config.py. Node and partition facts are from the HPRC knowledge base (kb/User-Guides/ACES/Hardware and /Batch) as read in 2026-12; confirm them on the cluster (sinfo, scontrol show partition cpu) before a large sweep.",
+  "account": "157537460776",
+  "partition": "cpu",
+  "scratch": "/scratch/group/p.cis250242.000/wa-hls4ml/altera_runs",
+  "archive": "/scratch/group/p.cis250242.000/wa-hls4ml/altera_archive",
+  "archive_tech_dirs": {
+    "_doc": "target (slurm/targets.json) -> folder under archive",
+    "agilex7": "agilex7"
+  },
+  "venv": "/scratch/group/p.cis250242.000/wa-hls4ml/venv_altera/bin/activate",
+  "modules": "HPRC_scripts/modules_altera.sh",
+  "license_file": "license_servers_aces.json",
+  "node_usable_gb": 488,
+  "limits": {
+    "_doc": "cpu partition: 96-core nodes with 488 GB for batch jobs, at most 64 nodes per job, 3 days, 40 running jobs per user. No per-user node cap was found; add max_nodes if there is one.",
+    "node_cores": 96,
+    "max_jobs": 40,
+    "max_nodes_per_job": 64,
+    "max_time": "3-00:00:00"
+  }
+}
