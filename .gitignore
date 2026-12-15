@@ -255,3 +255,9 @@ license_servers_perlmutter.json
 # Any AI Stuff
 /.bot/
 /test*/
+
+# Kubernetes job files rendered from the templates by kube/scripts/render_jobs.sh
+kube/pregen_*jobs*/
+
+# IDE settings
+.idea/

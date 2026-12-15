@@ -34,7 +34,7 @@ The standard flow for running a large scale generation & synthesis job is as fol
 * Split that model config file into multiple smaller config files so that each job only processes a subset of the models
   * Use the provided [config splitting script](util/pregen_filelist_split.py) to do this
 * Generate a k8s job yaml file OR a HPRC Script (for SLURM based clusters) for the configuration file with some conversion/search parameters set in this file
-  * The recommended way to generate a k8s job yaml file is to create a "template" config file with the common parameters set, and then use a script to generate multiple job yaml files with different model subsets (see [this template](kube/wa-hls4ml-search-job-template-2layer-2023.yml) and [this script](kube/scripts/create_parallel_2layer_pregen_jobs.sh) for examples)
+  * The recommended way to generate a k8s job yaml file is to create a "template" config file with the common parameters set, and then use a script to generate multiple job yaml files with different model subsets (see [this template](kube/wa-hls4ml-search-job-template-2layer-2023.yml) and [this script](kube/scripts/render_jobs.sh) for examples; the rendered job files are not committed)
 * Submit the jobs to the cluster (adhering to any cluster specific submission requirements/policies)
   * If using k8s and following the recommended approach of generating multiple job yaml files, it's also reccomended to use a script to submit/kill all the generated job yaml files (see [this script](kube/scripts/launch_parallel_2layer_pregen_jobs.sh) for an example)
 * Collect the results from the cluster and aggregate them into a single results file for training the surrogate model
