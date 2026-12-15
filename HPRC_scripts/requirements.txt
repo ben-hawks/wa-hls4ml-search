@@ -1,2 +1,2 @@
 # The pinned model and synthesis stack, shared with the Perlmutter venv.
--r ../requirements.venv.txt
+-r ../requirements/venv.txt

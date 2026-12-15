@@ -1,12 +1,9 @@
 import argparse
-import os
-import sys
 import json
 import pandas as pd
 from run_search_iteration import run_iter
 from tensorflow.keras.models import model_from_json
 from qkeras.utils import _add_supported_quantized_objects
-import datetime
 
 def rf_values(rf_lower, rf_upper, rf_step):
     """Reuse factors to run: rf_lower, rf_lower + rf_step, ... below rf_upper.

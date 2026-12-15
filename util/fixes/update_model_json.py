@@ -17,7 +17,6 @@ from concurrent.futures import ProcessPoolExecutor
 from keras.models import load_model
 from qkeras.utils import _add_supported_quantized_objects
 from ..keras_parser import config_from_keras_model
-from tqdm import tqdm
 
 def extract_target_file(artifacts_path, target_filename, extract_to="./"):
     try:
@@ -25,7 +24,7 @@ def extract_target_file(artifacts_path, target_filename, extract_to="./"):
             member = tar.getmember(target_filename)
             tar.extract(member, path=extract_to)
             return os.path.join(extract_to, member.name)
-    except Exception as e:
+    except Exception:
         #print(f"Error extracting {artifacts_path}: {e}")
         return None
 
@@ -48,7 +47,7 @@ def process_single_json_file(args):
         if not artifacts_file:
             return f"Skipping {current_index + 1}/{total_files}: {filename} No artifacts_file found in meta_data."
 
-        base_model_filename = filename.replace(f"_processed.json", "")
+        base_model_filename = filename.replace("_processed.json", "")
         model_filenames = [f"{base_model_filename}/keras_model.keras", f"{base_model_filename}/keras_model.h5"]
         extracted_model_path = None
         artifacts_path = os.path.join(json_dir, "projects", artifacts_file)

@@ -119,7 +119,7 @@ Run from the repo root. All read-only; use whichever fit, in any order.
   was last written, last flow step, peak memory, QoR or not) and its GNU parallel
   joblog entries. Folder mtimes are not attempt times: the scratch purge resets them
   when it deletes files inside.
-- `check_progress_resources.sh [JOB_ID...]`: node and resource usage; it appends to
+- `slurm/tools/check_progress_resources.sh [JOB_ID...]`: node and resource usage; it appends to
   `node_history.csv` in the repo.
 - The archive's `check_dataset.py --base nangate45 --run <run>` (in the archive's
   `scripts/` folder, run from the archive root): by default it

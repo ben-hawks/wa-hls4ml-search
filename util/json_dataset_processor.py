@@ -65,7 +65,7 @@ def process_json_files(input_dir, output_file, model_dir, filelist=None):
                     config_str = model_name.split('_')[-1]
                     precision = int(config_str.split('b')[0])
                     print(config_str)
-                    from deprecated.gen_dense_models_v2 import generate_model_from_config
+                    from util.filelist_models import generate_model_from_config
                     model = generate_model_from_config(config_str[:-1], precision, output_dir=".", save_model=False)
                     model.summary()
                 model_config = config_from_keras_model(model, reuse_factor)
@@ -128,7 +128,7 @@ def load_filelist(filelist_path):
     filelist = {}
     with open(filelist_path, 'r') as csvfile:
         csvreader = csv.reader(csvfile)
-        header = next(csvreader)
+        next(csvreader)   # header row
         for row in csvreader:
             model_name = row[0]
             config_str = row[1]
@@ -152,7 +152,7 @@ def process_json_files_filelist(input_dir, output_file, filelist_path):
                 with open(file_path, 'r') as json_file:
                     json_data = json.load(json_file)
 
-                from deprecated.gen_dense_models_v2 import generate_model_from_config
+                from util.filelist_models import generate_model_from_config
                 model = generate_model_from_config(config_str, precision, output_dir=".", save_model=False)
                 model.summary()
                 model_config = config_from_keras_model(model, reuse_factor)
@@ -327,8 +327,12 @@ def process_json_entry(model, hls_config, filename, part="xcu250-figd2104-2L-e")
     return processed_data, model_uuid
 
 if __name__ == "__main__":
-    model_dir = '../pregen_2layer_models'
-    input_dir = '/home/bhawks/2layer_run_vsynth_9-25'
-    output_file = 'wa-hls4ml_processed_vsynth_data.json'
+    import argparse
 
-    process_json_files(input_dir, output_file, model_dir)
+    ap = argparse.ArgumentParser(description="Collect the per-design JSON reports of a Vivado run into one dataset file.")
+    ap.add_argument("input_dir", help="folder of per-design report JSON files")
+    ap.add_argument("model_dir", help="folder holding the models' .h5 files")
+    ap.add_argument("-o", "--output", default="wa-hls4ml_processed_vsynth_data.json")
+    args = ap.parse_args()
+
+    process_json_files(args.input_dir, args.output, args.model_dir)

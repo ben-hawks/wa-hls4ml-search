@@ -23,6 +23,7 @@ of <stem>.keras files (Keras 3 / HGQ2).
 
 import argparse
 import glob
+import importlib
 import json
 import os
 import shlex
@@ -48,7 +49,7 @@ def load_models(path):
     if os.path.isdir(path):
         import keras
         try:
-            import hgq  # noqa: F401  (registers the HGQ2 layers so saved models load)
+            importlib.import_module("hgq")      # registers the HGQ2 layers so saved models load
         except ImportError:
             pass
         specs = {}

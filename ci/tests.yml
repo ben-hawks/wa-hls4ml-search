@@ -16,8 +16,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pytest
+      - run: pip install -r requirements/test.txt
       - run: python -m pytest tests -q
+      - run: python -m pyflakes $(git ls-files '*.py')
 
   design-space:
     # The catalog still describes exactly the archived design space, and the
@@ -31,7 +32,7 @@ jobs:
         with:
           python-version: "3.10"
           cache: pip
-          cache-dependency-path: requirements.venv.txt
-      - run: pip install -r requirements.venv.txt
+          cache-dependency-path: requirements/venv.txt
+      - run: pip install -r requirements/venv.txt
       - run: python slurm/tests/check_design_space.py
       - run: python slurm/tests/test_flow_configs.py

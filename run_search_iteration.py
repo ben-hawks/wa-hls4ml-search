@@ -39,7 +39,6 @@ def print_dict(d, indent=0):
         d (dict): Dictionary to print
         indent (int): Indentation level
     """
-    align = 20
     for key, value in d.items():
         print('  ' * indent + str(key), end='')
         if isinstance(value, dict):
@@ -96,9 +95,9 @@ def _load_model(model_file, config_str, precision, model):
         model.summary()
     elif config_str is not None and precision is not None:
         # else generate model from config string
-        # this method is deprecated, but kept for compatibility with older RF scans
+        # CSV file-list campaigns (2- and 3-layer) describe a model as a config string
         logger.info("Generating model from config string")
-        from deprecated.gen_dense_models_v2 import generate_model_from_config
+        from util.filelist_models import generate_model_from_config
         model = generate_model_from_config(config_str, precision, output_dir=".", save_model=False)
         model.summary()
     else:

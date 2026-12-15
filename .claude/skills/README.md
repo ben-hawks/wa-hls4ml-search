@@ -97,7 +97,7 @@ log of each tool says when and what was fixed.
 - **System `python3`**: check-runs, archive-run, dataset, `site_config.py` and `defaults_config.py`. No venv needed.
 - **NERSC Python**: `reparse`, `sweep-estimate`.
 - **DSE venv** (`venv` in `site.json`, `WA_HLS4ML_VENV` overrides; from
-  `requirements.venv.txt`): `sweep`, `sweep-check`, `rerun-failed`, `design-synth`.
+  `requirements/venv.txt`): `sweep`, `sweep-check`, `rerun-failed`, `design-synth`.
   It builds the models and job lists.
 
 Catapult uses its own venv, `~/ccs_venv`, and finds it by itself. It cannot

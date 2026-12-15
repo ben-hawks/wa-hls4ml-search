@@ -12,6 +12,7 @@
     "gf22": "/global/homes/g/gdg/research/projects/genesis/gf22nm-lib/libsetup.tcl"
   },
   "catapult_launcher": "Perlmutter_scripts/catapult_shell.sh",
+  "tool_containers": "/global/homes/g/gdg/research/projects/genesis/tool-containers",
   "venv": "/global/common/software/amsc011/public/venv_hls4ml/bin/activate",
   "catapult_root": "/global/common/software/amsc011/public/Siemens/Catapult",
   "license_file": "license_servers_perlmutter.json",

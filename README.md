@@ -38,10 +38,12 @@ run through `make` targets and archived to
 | `wa_search/report.py` | The report shape every backend's results map to |
 | `slurm/` | Sweep catalog, targets, site facts, job planner, status and archive tools |
 | `HPRC_scripts/`, `kube/`, `docker/` | Running the Vivado flow on TAMU HPRC and on Kubernetes |
-| `tests/`, `slurm/tests/` | Unit tests (`python -m pytest`) and the design-space checks; `ci/tests.yml` is a GitHub workflow that runs both once copied to `.github/workflows/` |
+| `models/` | The Vivado campaigns' pre-generated model batches as compressed archives; `models/unpack.sh` unpacks them |
+| `requirements/` | Pinned environments: `venv.txt` (Vivado and Catapult), `altera.txt`, `altera-hgq2.txt`, `test.txt` |
+| `tests/`, `slurm/tests/` | Unit tests (`python -m pytest`) and the design-space checks; `ci/tests.yml` is a GitHub workflow that runs both, and the linter, once copied to `.github/workflows/` |
 
 `pip install -e .` makes the packages importable from anywhere; `pip install -e .[qkeras]`
-adds the pinned model and synthesis stack from `requirements.venv.txt`.
+adds the pinned model and synthesis stack from `requirements/venv.txt`.
 
 ---
 
@@ -54,9 +56,9 @@ The standard flow for running a large scale generation & synthesis job is as fol
 * Split that model config file into multiple smaller config files so that each job only processes a subset of the models
   * Use the provided [config splitting script](util/pregen_filelist_split.py) to do this
 * Generate a k8s job yaml file OR a HPRC Script (for SLURM based clusters) for the configuration file with some conversion/search parameters set in this file
-  * The recommended way to generate a k8s job yaml file is to create a "template" config file with the common parameters set, and then use a script to generate multiple job yaml files with different model subsets (see [this template](kube/wa-hls4ml-search-job-template-2layer-2023.yml) and [this script](kube/scripts/render_jobs.sh) for examples; the rendered job files are not committed)
+  * The recommended way to generate a k8s job yaml file is to create a "template" config file with the common parameters set, and then use a script to generate multiple job yaml files with different model subsets (see [the template](kube/wa-hls4ml-search-job-template.yml), the per-campaign values in [kube/campaigns/](kube/campaigns/) and [render_jobs.sh](kube/scripts/render_jobs.sh); the rendered job files are not committed)
 * Submit the jobs to the cluster (adhering to any cluster specific submission requirements/policies)
-  * If using k8s and following the recommended approach of generating multiple job yaml files, it's also reccomended to use a script to submit/kill all the generated job yaml files (see [this script](kube/scripts/launch_parallel_2layer_pregen_jobs.sh) for an example)
+  * If using k8s and following the recommended approach of generating multiple job yaml files, it's also reccomended to use a script to submit/kill all the generated job yaml files (`kube/scripts/jobs.sh apply|delete <campaign> START STOP`)
 * Collect the results from the cluster and aggregate them into a single results file for training the surrogate model
   * Use the provided [results aggregation script](util/json_dataset_merge.py) to do this
 * Collect the generated projects for further analysis or use
@@ -68,7 +70,7 @@ The model config files used to specify the models to be converted and synthesize
 
 At the moment, the way to configure the generation parameters is to modify the default values in the script itself. Future versions may include a more user-friendly way to specify these parameters via command line arguments or configuration files.
 
-Documentation for the gen_models script can be found in [gen_models_documentation.md](gen_models_documentation.md).
+Documentation for the gen_models script can be found in [docs/gen_models.md](docs/gen_models.md).
 
 ## Requirements
 

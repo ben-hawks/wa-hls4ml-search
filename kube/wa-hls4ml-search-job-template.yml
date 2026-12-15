@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: wa-hls4ml-search-pregen-$CONFIG
+  name: wa-hls4ml-search-$NAME-vsynth-$CONFIG
   labels:
     jobgroup: wa-hls4ml-search
 spec:
@@ -9,47 +9,69 @@ spec:
     spec:
       containers:
       - name: hls4ml-docker
-        image:  bhawks/wa-hls4ml-search:alma8_vivado2020-1_hls4ml0-8-1_tf
+        image:  ghcr.io/ben-hawks/wa-hls4ml-search:v2023.2
         terminationMessagePolicy: FallbackToLogsOnError
-        command: ["/bin/bash"]
+        command: ["/tini", "--", "/bin/bash"]
+        env:
+          - name: LD_PRELOAD
+            value: /lib/x86_64-linux-gnu/libudev.so.1
         args:
           - -l
           - -c
           - >-
-              cat /home/vivado/.bashrc &&
+              cat /home/xilinx/.bashrc &&
               source /venv/bin/activate && 
               echo "activated venv" &&
-              source /opt/Xilinx/Vivado/2020.1/settings64.sh &&
-              echo "Setup Vivado, now doing hacks and running job..." &&
-              python /opt/repo/wa-hls4ml-search/iter_manager.py
-              -f /opt/repo/wa-hls4ml-search/pregen_models/filelist_$CONFIG.csv
+              source /tools/Xilinx/Vitis/2023.2/settings64.sh &&
+              echo "Setup Vivado, running job..." &&
+              python /opt/repo/wa-hls4ml-search/iter_manager_v2.py
+              -f /opt/repo/wa-hls4ml-search/$MODELS
+              -o /output/$OUTPUT
+              --hls4ml_strat resource
+              --rf_upper 4097
+              --rf_lower 1024
+              --rf_step 1024
+              --vsynth
         volumeMounts:
-        - name: amd-xilinx-tools
-          mountPath: /opt/Xilinx
-        - name: git-repo
+        - name: xilinx-tools
+          mountPath: /tools/Xilinx
+        - name: git-repo-bkup
           mountPath: /opt/repo
-        - name: wa-search-output
+        - name: wa-search-output-backup
           mountPath: /output
+        - name: eph-storage
+          mountPath: /project
         resources:
           limits:
-            memory: 3.5Gi
-            cpu: "2.4"
+            memory: 16Gi
+            cpu: "3"
+            ephemeral-storage: 128Gi
           requests:
-            memory: 3Gi
-            cpu: "2"
+            memory: 16Gi
+            cpu: "3"
+            ephemeral-storage: 128Gi
       initContainers:
       - name: init-clone-repo
         image: alpine/git
+        command: ["/bin/sh"]
         args:
-          - clone
-          - --single-branch
-          - https://github.com/ben-hawks/wa-hls4ml-search
-          - -b
-          - main
-          - /opt/repo/wa-hls4ml-search
+          - -l
+          - -c
+          - >-
+              if cd /opt/repo/wa-hls4ml-search; 
+              then git pull; 
+              else git clone https://github.com/ben-hawks/wa-hls4ml-search -b main /opt/repo/wa-hls4ml-search;
+              fi
         volumeMounts:
-          - name: git-repo
+          - name: git-repo-bkup
             mountPath: /opt/repo
+        resources:
+          limits:
+            memory: 8Gi
+            cpu: "2"
+          requests:
+            memory: 8Gi
+            cpu: "2"
       securityContext:
         runAsUser: 0
         runAsGroup: 0
@@ -62,20 +84,24 @@ spec:
                   - key: topology.kubernetes.io/region
                     operator: In
                     values:
-                      - us-west
+                      - $REGION
                   - key: feature.node.kubernetes.io/pci-10de.present
                     operator: NotIn
                     values:
                       - "true"
       volumes:
-      - name: amd-xilinx-tools
+      - name: xilinx-tools
         persistentVolumeClaim:
-          claimName: amd-xilinx-tools
-      - name: wa-search-output
+          claimName: $TOOLS_CLAIM
+      - name: wa-search-output-backup
         persistentVolumeClaim:
-          claimName: wa-search-output
-      - name: git-repo
+          claimName: wa-search-output-backup
+      - name: git-repo-bkup
+        persistentVolumeClaim:
+            claimName: wa-search-git-bkup
+      - name: eph-storage
         emptyDir:
-          sizeLimit: 1Gi
+          sizeLimit: 128Gi
       restartPolicy: Never
+
   backoffLimit: 5

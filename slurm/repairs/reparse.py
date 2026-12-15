@@ -21,7 +21,6 @@ so this runs with NERSC's python (module load python) and no venv.
 import argparse
 import collections
 import datetime
-import json
 import os
 import sys
 import types

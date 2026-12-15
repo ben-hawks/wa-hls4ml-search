@@ -127,7 +127,7 @@ case "${ENV_SETUP_MODE}" in
         fi
         ;;
     genesis)
-        ENV_SCRIPT="${TOOL_CONTAINERS:-/global/homes/g/gdg/research/projects/genesis/tool-containers}/envsetup.sh"
+        ENV_SCRIPT="${TOOL_CONTAINERS:-$(python3 "$SITE_CONFIG" get tool_containers)}/envsetup.sh"
         ;;
     *)
         echo "ERROR: --env-setup must be 'siemens' or 'genesis', got '${ENV_SETUP_MODE}'" >&2

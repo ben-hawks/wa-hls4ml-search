@@ -142,7 +142,7 @@ conda create -y -p $P/python310 -c conda-forge --override-channels "python=3.10"
 $P/python310/bin/python3 -m venv $P/venv_hls4ml
 source $P/venv_hls4ml/bin/activate
 pip install --no-cache-dir --upgrade pip
-pip install --no-cache-dir -r requirements.venv.txt
+pip install --no-cache-dir -r requirements/venv.txt
 ```
 
 Then run `make env-check`.

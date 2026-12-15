@@ -259,9 +259,11 @@ license_servers_aces.json
 
 # Kubernetes job files rendered from the templates by kube/scripts/render_jobs.sh
 kube/pregen_*jobs*/
+kube/jobs/
 
 # IDE settings
 .idea/
 
 # The unit tests in tests/ are tracked (the rule above is for scratch test folders)
 !/tests/
+/docker/xilinx-docker/

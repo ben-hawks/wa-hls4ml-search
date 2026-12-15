@@ -1,22 +1,19 @@
 import os
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
 import json
-import yaml
 import argparse
-from qkeras import QDense, QConv2D, QConv1D, QAveragePooling2D, QActivation, quantized_bits, QDepthwiseConv2D, QSeparableConv2D, QSeparableConv1D, QLSTM
+from qkeras import QDense, QConv2D, QConv1D, QActivation, quantized_bits, QDepthwiseConv2D, QSeparableConv2D, QSeparableConv1D, QLSTM
 from keras.layers import Dense, Conv2D, Flatten, Activation, Conv1D, LSTM, Layer, Input
 from keras.models import Model, model_from_json
 from qkeras.utils import _add_supported_quantized_objects
 import keras
 import typing
 import random
-import time
 import numpy as np
 from tqdm import tqdm
 from contextlib import contextmanager
 import sys, os
 import ray
-from ray.exceptions import RayTaskError
 
 import logging
 

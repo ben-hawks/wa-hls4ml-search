@@ -1,11 +1,8 @@
 import os
-import sys
 
 import argparse
-import yaml
 import json
 import csv
-import pandas as pd
 
 synth_types = {"hls":"CSynthesisReport", "rtl":"SynthesisReport"}
 
@@ -16,7 +13,6 @@ def main(args):
     file_count = 0
     with open(args.base, "r") as b:
         with open(args.output, "a") as o:
-            first_row = True
             fieldnames = []
             rows_to_write = []
             base_reader = csv.DictReader(b)
@@ -59,7 +55,6 @@ def main(args):
             out_writer.writeheader()
             out_writer.writerows(rows_to_write)
 
-    synth_success = {s: 0 for s in synth_types.keys()}
     print("Successful Synth Runs: ")
     print(success_count)
     print("File Count: ",file_count)

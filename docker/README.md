@@ -11,13 +11,13 @@ The following Docker images are available for use from the ghcr container repo. 
 To build the Docker images locally, navigate to this directory and run the following commands:
 ```bash
 # Build the Vivado 2023.2 based image
-source build_base_image-2023-2.sh
+source build-base-image-2023-2.sh   # fetches xilinx-docker at a fixed commit
 docker build -t wa-hls4ml-search:v2023.2 -f Dockerfile.ubuntu-2023.2 . 
 ```
 
 ```bash
 # Build the Vivado 2020.1 based image
-source build_base_image-2020.sh
+source build-base-image-2020.sh
 docker build -t wa-hls4ml-search:v2020.1 -f Dockerfile.ubuntu .
 ```
 

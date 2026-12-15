@@ -1,6 +1,5 @@
 import math
 from bisect import bisect_left
-from collections import OrderedDict
 
 import numpy as np
 import tensorflow as tf
@@ -203,7 +202,6 @@ if __name__ == "__main__":
 
     import keras
     import qkeras
-    from qkeras import *
 
     conv1d_path = os.path.join(
         os.path.dirname(__file__),

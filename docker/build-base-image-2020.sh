@@ -5,7 +5,12 @@
 # The script will download the Ubuntu ISO and Base tarball images, extract the rootfs
 # and create a base image for use in the Xilinx Docker containers.
 
-git submodule update --init --recursive
+# xilinx-docker builds the Xilinx base image; fetched here at a fixed commit.
+XILINX_DOCKER_REV=92112b0307d4092bf67d3ea783f013776382f079
+if [ ! -d docker/xilinx-docker/.git ]; then
+    git clone https://gitlab.com/rjmoss/xilinx-docker.git docker/xilinx-docker
+fi
+git -C docker/xilinx-docker checkout --quiet "$XILINX_DOCKER_REV"
 
 cd docker/xilinx-docker/recipes/user-images/v2020.1/ubuntu-18.04.2-user
 

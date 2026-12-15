@@ -25,7 +25,6 @@ DISCLAIMER: This only calculates bops for dense matmuls
 def get_matmul_bops(a, b, bit_width=32):
     if a[0] != b[0] or a[1] != b[2]:
         raise ValueError("Inner dimensions of arrays do not match for matrix multiplication.")
-    batch_size = a[0]
     embed_dim = a[1]
     seq_len = a[2]
 
@@ -67,7 +66,6 @@ def get_Conv_bops(block, input_shape, bit_width=32):
     bops = 0
     for i, layer in enumerate(block.layers):
         if isinstance(layer, nn.Conv2d):
-            sparsity = get_sparsity(layer.weight.data)
             bops += get_conv2d_bops(layer, input_shape, bit_width)
 
             # Update input_shape for future Conv2D layers
@@ -85,7 +83,6 @@ def get_ConvAttn_bops(block, input_shape=(64, 1, 9, 9), bit_width=32):
     for layer in qkv_layers:
         bops += get_conv2d_bops(layer, input_shape, bit_width)
 
-    hidden_shape = (input_shape[0], block.hidden_channels, input_shape[2], input_shape[3])
     bops += get_conv2d_bops(block.proj, input_shape, bit_width)
 
     # Get Input Shape and Reshaped dims

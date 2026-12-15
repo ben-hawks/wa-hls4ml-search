@@ -1,27 +1,34 @@
 #!/bin/bash
-# Render one Kubernetes job file per model-config batch from a template.
+# Render one Kubernetes job file per model batch of a campaign.
 #
-#   render_jobs.sh <template.yml> <count> <out_dir>
+#   render_jobs.sh <campaign> [count] [out_dir]
 #
-# Each job-<i>.yaml is the template with $CONFIG replaced by i (1..count). The
-# rendered folders are not committed (see .gitignore): run this before the
-# launch_/kill_ scripts. The folders the launch scripts expect:
+# <campaign> names a file in kube/campaigns/ (3layer, 2layer, conv2d). Each
+# job-<i>.yaml is kube/wa-hls4ml-search-job-template.yml with the campaign's
+# values and $CONFIG = i, for i in 1..count (default: the campaign's COUNT).
+# out_dir defaults to kube/jobs/<campaign>, which is not committed. Then:
 #
-#   render_jobs.sh ../wa-hls4ml-search-job-template-2layer-2023.yml  57 ../pregen_2layer_jobs_2023
-#   render_jobs.sh ../wa-hls4ml-search-job-template-3layer.yml      132 ../pregen_3layer_jobs
-#   render_jobs.sh ../wa-hls4ml-search-job-template-2layer.yml       57 ../pregen_2layer_jobs
-#   render_jobs.sh ../wa-hls4ml-search-job-template-latency.yml      82 ../pregen_latency_jobs
-#   render_jobs.sh ../wa-hls4ml-search-job-template.yml              23 ../pregen_jobs
+#   jobs.sh apply  <campaign> START STOP
+#   jobs.sh delete <campaign> START STOP
 set -euo pipefail
 
-if [ "$#" -ne 3 ]; then
-    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+KUBE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ "$#" -lt 1 ] || [ ! -f "$KUBE/campaigns/$1.env" ]; then
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    echo "campaigns: $(cd "$KUBE/campaigns" && ls *.env | sed 's/\.env$//' | tr '\n' ' ')"
     exit 2
 fi
-TEMPLATE="$1"; COUNT="$2"; OUT_DIR="$3"
+CAMPAIGN="$1"
+# shellcheck disable=SC1090
+source "$KUBE/campaigns/$CAMPAIGN.env"
+COUNT="${2:-$COUNT}"
+OUT_DIR="${3:-$KUBE/jobs/$CAMPAIGN}"
 
 mkdir -p "$OUT_DIR"
 for i in $(seq 1 "$COUNT"); do
-    sed "s/\$CONFIG/$i/" "$TEMPLATE" > "$OUT_DIR/job-$i.yaml"
+    # MODELS holds a literal $CONFIG, so it goes in before $CONFIG is replaced.
+    sed -e "s|\$NAME|$NAME|" -e "s|\$MODELS|$MODELS|" -e "s|\$OUTPUT|$OUTPUT|" \
+        -e "s|\$REGION|$REGION|" -e "s|\$TOOLS_CLAIM|$TOOLS_CLAIM|" -e "s|\$CONFIG|$i|g" \
+        "$KUBE/wa-hls4ml-search-job-template.yml" > "$OUT_DIR/job-$i.yaml"
 done
 echo "wrote $COUNT job files to $OUT_DIR"

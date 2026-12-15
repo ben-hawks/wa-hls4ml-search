@@ -66,6 +66,12 @@ fi
 # -------------------------------
 # 2. Run the main Python job
 # -------------------------------
+# Model batches kept as models/<name>.tar.xz are unpacked on first use.
+MODEL_DIR="$(dirname "$(CONFIG=$START_CONFIG; eval echo "$MODELS")")"
+if [ ! -d "$MODEL_DIR" ] && [ -f "${REPO_DIR}/models/$(basename "$MODEL_DIR").tar.xz" ]; then
+    bash "${REPO_DIR}/models/unpack.sh" "$(basename "$MODEL_DIR")"
+fi
+
 echo "Starting the ${ITER_MANAGER} job for ${CAMPAIGN}..."
 for (( CONFIG=START_CONFIG; CONFIG<END_CONFIG; CONFIG++ )); do
     LOG="logs/${LOG_PREFIX}${CONFIG}.log"

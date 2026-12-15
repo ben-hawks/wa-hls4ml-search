@@ -48,7 +48,7 @@ def _lm_assignment_bash(servers, parallelism):
             elif i < n - 1:
                 lines.append(f'    elif (( SERVER_IDX == {i} )); then')
             else:
-                lines.append(f'    else')
+                lines.append('    else')
             lines.append(f'        JOB_LM="{lm}"')
         lines.append('    fi')
     else:
@@ -62,7 +62,7 @@ def _lm_assignment_bash(servers, parallelism):
             elif i < n - 1:
                 lines.append(f'    elif (( GLOBAL_IDX < {cumulative} )); then')
             else:
-                lines.append(f'    else')
+                lines.append('    else')
             lines.append(f'        JOB_LM="{lm}"')
         lines.append('    fi')
 

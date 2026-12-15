@@ -27,7 +27,7 @@ def validate_master_csv(input_directory, master_csv_path):
                 artifact_file = data.get("meta_data", {}).get("artifacts_file")
                 if artifact_file:
                     artifact_files_from_json.add((json_file, artifact_file))
-        except (json.JSONDecodeError, KeyError) as e:
+        except (json.JSONDecodeError, KeyError):
             print(f"Skipping invalid or malformed JSON file: {json_file}")
 
     # Extract artifact files from the master CSV

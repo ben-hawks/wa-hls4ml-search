@@ -25,8 +25,6 @@ scratch folder that already exists. Needs the DSE venv (TensorFlow, QKeras).
 
 import argparse
 import glob
-import io
-import json
 import os
 import re
 import shutil

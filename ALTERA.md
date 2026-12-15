@@ -23,8 +23,8 @@ Only the `Resource` strategy exists in this flow; the reuse factor is the knob.
 
 ## Environment
 
-Altera data is generated from HGQ2 models: `pip install -r requirements.altera-hgq2.txt` (Python 3.11, Keras 3).
-`requirements.altera.txt` is the QKeras alternative (Python 3.10); the two cannot share a venv.
+Altera data is generated from HGQ2 models: `pip install -r requirements/altera-hgq2.txt` (Python 3.11, Keras 3).
+`requirements/altera.txt` is the QKeras alternative (Python 3.10); the two cannot share a venv.
 
 ## Steps
 
